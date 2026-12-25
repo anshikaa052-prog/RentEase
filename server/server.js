@@ -1,18 +1,17 @@
+
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
-const connectDB = require("./config/db");
-const { notFound, errorHandler } = require("./middleware/errorMiddleware");
+const { rateLimit } = require("express-rate-limit");
 require("dotenv").config();
 
-connectDB();
+const connectDB = require("./config/db");
+const authRoutes = require("./routes/authRoutes");
+const userRoutes = require("./routes/userRoutes");
+const { notFound, errorHandler } = require("./middleware/errorMiddleware");
+const propertyRoutes = require("./routes/propertyRoutes");
 
 const app = express();
-
-// Error Handling Middleware
-app.use(notFound);
-app.use(errorHandler);
 
 // Middleware
 app.use(helmet());
@@ -35,9 +34,24 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+// API Routes
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/properties", propertyRoutes);
+
+// Error Handling (always at the end)
+app.use(notFound);
+app.use(errorHandler);
+
 // Server
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`RentEase server running on port ${PORT}`);
-});
+const startServer = async () => {
+  await connectDB();
+
+  app.listen(PORT, () => {
+    console.log(`RentEase server running on port ${PORT}`);
+  });
+};
+
+startServer();
