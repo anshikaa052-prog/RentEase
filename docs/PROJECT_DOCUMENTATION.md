@@ -1,4 +1,4 @@
-ï»¿# RentEase â€“ Project Documentation
+# RentEase – Project Documentation
 
 ## Project Overview
 RentEase is a property management platform designed for Tenants, Owners, Staff, and Admins.
@@ -16,7 +16,7 @@ RentEase is a property management platform designed for Tenants, Owners, Staff, 
 - Staff
 - Admin
 
-## Day 2 â€“ Authentication System
+## Day 2 – Authentication System
 
 ### 1. Register User
 - Method: POST
@@ -47,7 +47,7 @@ RentEase is a property management platform designed for Tenants, Owners, Staff, 
 - Requires: Bearer Token
 - Other roles receive 403 Access denied.
 
-## Day 3 â€“ Property Management System
+## Day 3 – Property Management System
 
 ### Property Model
 Fields:
@@ -118,6 +118,59 @@ Property types:
 - Day 1: Project setup and database connection.
 - Day 2: Authentication and role-based authorization.
 - Day 3: Property CRUD APIs and ownership validation.
+and Staff assignment.
 
 ### Upcoming
-- Day 4: Maintenance Request Management.
+
+
+## Day 4 – Maintenance Request Management (26 December 2026)
+
+### MaintenanceRequest Model
+Created `server/models/MaintenanceRequest.js` with the following fields:
+- property: Reference to Property.
+- tenant: Reference to User who created the request.
+- title and description: Maintenance issue details.
+- category: Plumbing, Electrical, Cleaning, Carpentry, Appliance, Other.
+- priority: Low, Medium, High, Urgent (default: Medium).
+- status: Pending, In Progress, Resolved, Rejected (default: Pending).
+- assignedTo: Reference to assigned Staff member (default: null).
+- createdAt and updatedAt: Automatic timestamps.
+
+### API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/maintenance` | Create a maintenance request |
+| GET | `/api/maintenance` | Get maintenance requests based on user role |
+| PUT | `/api/maintenance/:id` | Update request status or assign Staff |
+
+All endpoints require authentication.
+
+### Role-Based Access Control
+
+- Tenant: Can create requests and view their own requests. Cannot update request status.
+- Owner: Can view requests for their properties, update their requests and assign Staff.
+- Staff: Can view only requests assigned to them and update their status.
+- Admin: Can view and manage all maintenance requests and assign Staff.
+
+### Security and Validation
+- JWT authentication is required.
+- Property ID and maintenance request ID validation is implemented.
+- Owners can manage requests only for their own properties.
+- Only valid Staff accounts can be assigned.
+- Only Owners and Admins can assign Staff.
+- Staff can update only requests assigned to them.
+- Invalid statuses are rejected.
+
+### Manual Testing – Day 4
+
+- Maintenance request creation tested successfully.
+- Maintenance request listing and populated references tested.
+- Status update tested successfully.
+- Tenant status-update restriction tested.
+- Invalid status and invalid request ID tested.
+- Staff assigned-request filtering tested.
+- Staff status update tested successfully.
+- Staff assignment restriction tested successfully (403 Forbidden).
+
+
