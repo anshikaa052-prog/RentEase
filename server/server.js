@@ -1,22 +1,29 @@
-
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
+const http = require("http");
+const { Server } = require("socket.io");
+const jwt = require("jsonwebtoken");
 const { rateLimit } = require("express-rate-limit");
 require("dotenv").config();
 
 const connectDB = require("./config/db");
+const User = require("./models/User");
+
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
-const { notFound, errorHandler } = require("./middleware/errorMiddleware");
 const propertyRoutes = require("./routes/propertyRoutes");
 const maintenanceRoutes = require("./routes/maintenanceRoutes");
 
-const app = express();
+const { notFound, errorHandler } = require("./middleware/errorMiddleware");
 
-// Middleware
+const app = express();
+const server = http.createServer(app);
+
+const allowedOrigin = process.env.CLIENT_URL || "*";
+
 app.use(helmet());
-app.use(cors());
+app.use(cors({ origin: allowedOrigin }));
 app.use(express.json());
 
 app.use(
@@ -27,11 +34,58 @@ app.use(
   })
 );
 
+// Socket.IO
+const io = new Server(server, {
+  cors: {
+    origin: allowedOrigin,
+    methods: ["GET", "POST"],
+  },
+});
+
+io.use(async (socket, next) => {
+  try {
+    const token = socket.handshake.auth?.token;
+
+    if (!token) {
+      return next(new Error("Authentication required"));
+    }
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+    const user = await User.findById(decoded.id).select("_id role");
+
+    if (!user) {
+      return next(new Error("User not found"));
+    }
+
+    socket.user = user;
+    next();
+  } catch (error) {
+    next(new Error("Invalid or expired token"));
+  }
+});
+
+io.on("connection", (socket) => {
+  const userId = socket.user._id.toString();
+
+  socket.join(`user:${userId}`);
+  socket.join(`role:${socket.user.role}`);
+
+  console.log(`Socket connected: ${socket.user.role} - ${userId}`);
+
+  socket.on("disconnect", () => {
+    console.log(`Socket disconnected: ${userId}`);
+  });
+});
+
+app.set("io", io);
+
 // Health Check
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
     message: "RentEase API is running",
+    socket: "Enabled",
   });
 });
 
@@ -40,19 +94,25 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/properties", propertyRoutes);
 app.use("/api/maintenance", maintenanceRoutes);
-// Error Handling (always at the end)
+
+// Error Handling
 app.use(notFound);
 app.use(errorHandler);
 
-// Server
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
-  await connectDB();
+  try {
+    await connectDB();
 
-  app.listen(PORT, () => {
-    console.log(`RentEase server running on port ${PORT}`);
-  });
+    server.listen(PORT, () => {
+      console.log(`RentEase server running on port ${PORT}`);
+      console.log("Socket.IO is ready");
+    });
+  } catch (error) {
+    console.error("Server startup failed:", error.message);
+    process.exit(1);
+  }
 };
 
 startServer();

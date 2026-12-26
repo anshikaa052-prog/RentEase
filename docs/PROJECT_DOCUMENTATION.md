@@ -174,3 +174,43 @@ All endpoints require authentication.
 - Staff assignment restriction tested successfully (403 Forbidden).
 
 
+
+## Day 5 – Real-Time Backend with Socket.IO
+
+- Integrated Socket.IO with the existing Express HTTP server.
+- Added JWT-based authentication for Socket.IO connections.
+- Authenticated users join individual user and role-based rooms.
+- Added real-time maintenance events:
+  - `maintenance:created`
+  - `maintenance:updated`
+- Maintenance updates are delivered to relevant users, property owners and administrators.
+- Added `resolvedAt` timestamp to maintenance requests when their status becomes Resolved.
+
+## Day 6 – React Dashboard and Real-Time Updates
+
+- Built the React dashboard for RentEase.
+- Added login and registration integration with backend APIs.
+- Added maintenance request creation and listing.
+- Added maintenance status updates based on user roles.
+- Integrated Socket.IO client for live maintenance updates.
+- Added dashboard statistics and request filtering.
+- Added logout functionality.
+
+### Day 5–6 Testing
+
+- Frontend production build completed successfully.
+- Backend and frontend started successfully.
+- Tested maintenance request creation.
+- Verified real-time request visibility.
+- Verified automatic `In Progress` status update without refreshing.
+- Verified automatic `Resolved` status update without refreshing.
+
+### Development Status
+
+- Day 1: Completed
+- Day 2: Completed
+- Day 3: Completed
+- Day 4: Completed
+- Day 5: Completed
+- Day 6: Completed
+

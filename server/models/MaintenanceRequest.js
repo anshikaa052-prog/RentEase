@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const maintenanceRequestSchema = new mongoose.Schema(
@@ -48,6 +47,10 @@ const maintenanceRequestSchema = new mongoose.Schema(
     assignedTo: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
+      default: null,
+    },
+    resolvedAt: {
+      type: Date,
       default: null,
     },
   },

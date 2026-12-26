@@ -1,14 +1,51 @@
-
 const MaintenanceRequest = require("../models/MaintenanceRequest");
 const Property = require("../models/Property");
 const User = require("../models/User");
+
+const emitMaintenanceUpdate = (io, request, eventName) => {
+  if (!io || !request) return;
+
+  const rooms = new Set(["role:Admin"]);
+
+  if (request.tenant?._id) {
+    rooms.add(`user:${request.tenant._id}`);
+  } else if (request.tenant) {
+    rooms.add(`user:${request.tenant}`);
+  }
+
+  if (request.assignedTo?._id) {
+    rooms.add(`user:${request.assignedTo._id}`);
+  } else if (request.assignedTo) {
+    rooms.add(`user:${request.assignedTo}`);
+  }
+
+  const propertyId = request.property?._id || request.property;
+
+  const emitToOwner = async () => {
+    if (propertyId) {
+      const property = await Property.findById(propertyId).select("owner");
+
+      if (property?.owner) {
+        rooms.add(`user:${property.owner}`);
+      }
+    }
+
+    rooms.forEach((room) => {
+      io.to(room).emit(eventName, request);
+    });
+  };
+
+  emitToOwner().catch((error) => {
+    console.error("Socket event error:", error.message);
+  });
+};
 
 // Create Maintenance Request
 const createMaintenanceRequest = async (req, res, next) => {
   try {
     const { property, title, description, category, priority } = req.body;
 
-    if (!property || !title || !description || !category) {
+    if (!property || !title?.trim() || !description?.trim() || !category) {
       return res.status(400).json({
         success: false,
         message: "All required fields must be provided",
@@ -40,10 +77,21 @@ const createMaintenanceRequest = async (req, res, next) => {
       priority,
     });
 
+    const populatedRequest = await MaintenanceRequest.findById(request._id)
+      .populate("property", "title address city")
+      .populate("tenant", "name email")
+      .populate("assignedTo", "name email");
+
+    emitMaintenanceUpdate(
+      req.app.get("io"),
+      populatedRequest,
+      "maintenance:created"
+    );
+
     res.status(201).json({
       success: true,
       message: "Maintenance request created successfully",
-      request,
+      request: populatedRequest,
     });
   } catch (error) {
     next(error);
@@ -90,7 +138,7 @@ const getMaintenanceRequests = async (req, res, next) => {
   }
 };
 
-// Update Maintenance Request Status
+// Update Maintenance Request
 const updateMaintenanceStatus = async (req, res, next) => {
   try {
     const { status, assignedTo } = req.body;
@@ -151,10 +199,6 @@ const updateMaintenanceStatus = async (req, res, next) => {
       });
     }
 
-    if (status) {
-      request.status = status;
-    }
-
     if (assignedTo !== undefined) {
       if (!["Owner", "Admin"].includes(req.user.role)) {
         return res.status(403).json({
@@ -164,6 +208,13 @@ const updateMaintenanceStatus = async (req, res, next) => {
       }
 
       if (assignedTo) {
+        if (!/^[0-9a-fA-F]{24}$/.test(assignedTo)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid Staff ID",
+          });
+        }
+
         const staffExists = await User.findOne({
           _id: assignedTo,
           role: "Staff",
@@ -180,12 +231,33 @@ const updateMaintenanceStatus = async (req, res, next) => {
       request.assignedTo = assignedTo || null;
     }
 
+    if (status) {
+      request.status = status;
+    }
+
+    if (status === "Resolved") {
+      request.resolvedAt = request.resolvedAt || new Date();
+    } else if (status && request.resolvedAt) {
+      request.resolvedAt = null;
+    }
+
     await request.save();
+
+    const populatedRequest = await MaintenanceRequest.findById(request._id)
+      .populate("property", "title address city")
+      .populate("tenant", "name email")
+      .populate("assignedTo", "name email");
+
+    emitMaintenanceUpdate(
+      req.app.get("io"),
+      populatedRequest,
+      "maintenance:updated"
+    );
 
     res.status(200).json({
       success: true,
       message: "Maintenance request updated successfully",
-      request,
+      request: populatedRequest,
     });
   } catch (error) {
     next(error);
