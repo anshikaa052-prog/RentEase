@@ -1,0 +1,59 @@
+
+const mongoose = require("mongoose");
+
+const amenitySchema = new mongoose.Schema(
+  {
+    property: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Property",
+      required: true,
+    },
+    name: {
+      type: String,
+      required: [true, "Amenity name is required"],
+      trim: true,
+    },
+    description: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    category: {
+      type: String,
+      enum: [
+        "Gym",
+        "Swimming Pool",
+        "Clubhouse",
+        "Sports Court",
+        "Garden",
+        "Other",
+      ],
+      default: "Other",
+    },
+    capacity: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+    bookingLockUntil: {
+  type: Date,
+  default: null,
+},
+bookingLockToken: {
+  type: String,
+  default: null,
+},
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model("Amenity", amenitySchema);

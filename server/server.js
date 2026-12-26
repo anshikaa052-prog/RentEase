@@ -1,3 +1,4 @@
+
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -14,6 +15,7 @@ const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 const propertyRoutes = require("./routes/propertyRoutes");
 const maintenanceRoutes = require("./routes/maintenanceRoutes");
+const bookingRoutes = require("./routes/bookingRoutes");
 
 const { notFound, errorHandler } = require("./middleware/errorMiddleware");
 
@@ -21,10 +23,12 @@ const app = express();
 const server = http.createServer(app);
 
 const allowedOrigin = process.env.CLIENT_URL || "*";
+const amenityRoutes = require("./routes/amenityRoutes");
 
 app.use(helmet());
 app.use(cors({ origin: allowedOrigin }));
 app.use(express.json());
+app.use("/api/amenities", amenityRoutes);
 
 app.use(
   rateLimit({
@@ -94,6 +98,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/properties", propertyRoutes);
 app.use("/api/maintenance", maintenanceRoutes);
+app.use("/api/bookings", bookingRoutes);
 
 // Error Handling
 app.use(notFound);

@@ -1,4 +1,4 @@
-# RentEase – Project Documentation
+# RentEase ï¿½ Project Documentation
 
 ## Project Overview
 RentEase is a property management platform designed for Tenants, Owners, Staff, and Admins.
@@ -16,7 +16,7 @@ RentEase is a property management platform designed for Tenants, Owners, Staff, 
 - Staff
 - Admin
 
-## Day 2 – Authentication System
+## Day 2 ï¿½ Authentication System
 
 ### 1. Register User
 - Method: POST
@@ -47,7 +47,7 @@ RentEase is a property management platform designed for Tenants, Owners, Staff, 
 - Requires: Bearer Token
 - Other roles receive 403 Access denied.
 
-## Day 3 – Property Management System
+## Day 3 ï¿½ Property Management System
 
 ### Property Model
 Fields:
@@ -123,7 +123,7 @@ and Staff assignment.
 ### Upcoming
 
 
-## Day 4 – Maintenance Request Management (26 December 2026)
+## Day 4 ï¿½ Maintenance Request Management (26 December 2026)
 
 ### MaintenanceRequest Model
 Created `server/models/MaintenanceRequest.js` with the following fields:
@@ -162,7 +162,7 @@ All endpoints require authentication.
 - Staff can update only requests assigned to them.
 - Invalid statuses are rejected.
 
-### Manual Testing – Day 4
+### Manual Testing ï¿½ Day 4
 
 - Maintenance request creation tested successfully.
 - Maintenance request listing and populated references tested.
@@ -175,7 +175,7 @@ All endpoints require authentication.
 
 
 
-## Day 5 – Real-Time Backend with Socket.IO
+## Day 5 ï¿½ Real-Time Backend with Socket.IO
 
 - Integrated Socket.IO with the existing Express HTTP server.
 - Added JWT-based authentication for Socket.IO connections.
@@ -186,7 +186,7 @@ All endpoints require authentication.
 - Maintenance updates are delivered to relevant users, property owners and administrators.
 - Added `resolvedAt` timestamp to maintenance requests when their status becomes Resolved.
 
-## Day 6 – React Dashboard and Real-Time Updates
+## Day 6 ï¿½ React Dashboard and Real-Time Updates
 
 - Built the React dashboard for RentEase.
 - Added login and registration integration with backend APIs.
@@ -196,7 +196,7 @@ All endpoints require authentication.
 - Added dashboard statistics and request filtering.
 - Added logout functionality.
 
-### Day 5–6 Testing
+### Day 5ï¿½6 Testing
 
 - Frontend production build completed successfully.
 - Backend and frontend started successfully.
@@ -214,3 +214,54 @@ All endpoints require authentication.
 - Day 5: Completed
 - Day 6: Completed
 
+
+## Day 7 â€“ Amenity Booking System
+
+### 1. Overview
+Implemented the Amenity Booking System to allow users to view available property amenities and create, view, and cancel bookings.
+
+### 2. Amenity Management
+- Created Amenity MongoDB model.
+- Added amenity name, description, category, capacity and active status.
+- Linked amenities with Property and User models.
+- Added Owner/Admin authorization for amenity creation.
+- Added API to retrieve active amenities.
+
+### 3. Booking Management
+- Created Booking MongoDB model.
+- Linked bookings with Amenity, Property and User.
+- Implemented booking creation, retrieval and cancellation.
+- Added booking date, start time, end time, guest count and notes.
+- Added booking status: Pending, Confirmed and Cancelled.
+
+### 4. Double Booking Prevention
+- Implemented overlapping time-slot validation.
+- Added atomic amenity-level booking locks.
+- Rejected conflicting bookings with HTTP 409.
+- Cancelled bookings do not block future bookings for the same slot.
+- Booking locks automatically expire after 30 seconds if not released.
+
+### 5. API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /api/amenities | Create amenity |
+| GET | /api/amenities | Get active amenities |
+| POST | /api/bookings | Create booking |
+| GET | /api/bookings | Get user bookings |
+| PATCH | /api/bookings/:id/cancel | Cancel booking |
+
+All endpoints require authentication.
+
+### 6. Testing Completed
+- Amenity creation: Passed
+- Get amenities: Passed
+- Booking creation: Passed
+- Overlapping booking rejection: Passed
+- Get bookings: Passed
+- Cancel booking: Passed
+- Rebooking cancelled slot: Passed
+- Backend startup and MongoDB connection: Passed
+
+### 7. Development Status
+Day 7 â€“ Amenity Booking System: Implementation and API testing completed.
