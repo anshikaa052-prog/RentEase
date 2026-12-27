@@ -107,13 +107,19 @@ const createBooking = async (req, res, next) => {
     }
 
     // Check overlapping bookings while holding the lock
-    const conflict = await Booking.findOne({
-      amenity: amenityId,
-      bookingDate: date,
-      status: { $ne: "Cancelled" },
-      startTime: { $lt: endTime },
-      endTime: { $gt: startTime },
-    });
+    const nextDay = new Date(date);
+nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+
+const conflict = await Booking.findOne({
+  amenity: amenityId,
+  bookingDate: {
+    $gte: date,
+    $lt: nextDay,
+  },
+  status: { $ne: "Cancelled" },
+  startTime: { $lt: endTime },
+  endTime: { $gt: startTime },
+});
 
     if (conflict) {
       return res.status(409).json({

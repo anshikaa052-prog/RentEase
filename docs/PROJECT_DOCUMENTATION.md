@@ -265,3 +265,26 @@ All endpoints require authentication.
 
 ### 7. Development Status
 Day 7 – Amenity Booking System: Implementation and API testing completed.
+## Day 8 – Frontend Amenity & Booking UI
+
+### Features Implemented
+- Added Amenities listing page.
+- Added role-based amenity creation form for Owner/Admin.
+- Added Book Amenity page with date, time, guest count and notes.
+- Added My Bookings page.
+- Added booking cancellation functionality.
+- Integrated frontend with Amenity and Booking APIs.
+- Added booking conflict handling and error messages.
+
+### Testing Completed
+- Owner amenity creation successful.
+- Booking creation and cancellation successful.
+- Rebooking after cancellation successful.
+- Overlapping booking correctly rejected.
+- Tenant can view available amenities.
+- Tenant can create and view their bookings.
+- Tenant booking cancellation option verified.
+- Production frontend build successful.
+
+### Development Status
+Day 8 – Completed.
