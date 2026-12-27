@@ -891,3 +891,116 @@ td select {
     width: 100%;
   }
 }
+
+/* Day 9-10: Amenity and Booking UI improvements */
+
+/* Logout button */
+.logout-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 76px;
+  padding: 9px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.logout-btn:hover {
+  background: #f3f4f6;
+}
+
+/* Available days */
+.amenity-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin-top: 12px;
+}
+
+.amenity-days .day-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  margin: 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.amenity-days .day-option input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+/* Amenity management buttons */
+.amenity-management-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.amenity-management-actions button {
+  flex: 1;
+  min-width: 100px;
+}
+
+/* Booking action buttons */
+.booking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.booking-actions button {
+  min-width: 130px;
+}
+
+/* Booking table actions */
+td .primary-btn,
+td .cancel-btn {
+  margin: 3px;
+  white-space: nowrap;
+}
+
+/* Selected amenity information */
+.selected-amenity {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #f9fafb;
+}
+
+.selected-amenity strong {
+  font-size: 16px;
+}
+
+/* Responsive layout */
+@media (max-width: 600px) {
+  .amenity-management-actions {
+    flex-direction: column;
+  }
+
+  .amenity-management-actions button {
+    width: 100%;
+  }
+
+  .amenity-days {
+    gap: 12px;
+  }
+
+  .logout-btn {
+    min-width: auto;
+  }
+}

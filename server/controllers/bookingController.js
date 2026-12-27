@@ -2,6 +2,15 @@
 const crypto = require("crypto");
 const Booking = require("../models/Booking");
 const Amenity = require("../models/Amenity");
+const Property = require("../models/Property");
+
+const canManageBooking = async (booking, user) => {
+  if (user.role === "Admin") return true;
+  if (user.role !== "Owner") return false;
+
+  const property = await Property.findById(booking.property);
+  return property && property.owner.toString() === user._id.toString();
+};
 
 const createBooking = async (req, res, next) => {
   let lockToken = null;
@@ -33,7 +42,15 @@ const createBooking = async (req, res, next) => {
       });
     }
 
-    if (startTime >= endTime) {
+    const startMinutes =
+      Number(startTime.slice(0, 2)) * 60 +
+      Number(startTime.slice(3, 5));
+
+    const endMinutes =
+      Number(endTime.slice(0, 2)) * 60 +
+      Number(endTime.slice(3, 5));
+
+    if (endMinutes <= startMinutes) {
       return res.status(400).json({
         success: false,
         message: "End time must be later than start time",
@@ -74,7 +91,56 @@ const createBooking = async (req, res, next) => {
       });
     }
 
-    // Acquire an atomic lock for this amenity
+    if (
+      startTime < selectedAmenity.openingTime ||
+      endTime > selectedAmenity.closingTime
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: `Booking hours must be between ${selectedAmenity.openingTime} and ${selectedAmenity.closingTime}`,
+      });
+    }
+
+    const weekdays = [
+      "Sunday", "Monday", "Tuesday", "Wednesday",
+      "Thursday", "Friday", "Saturday",
+    ];
+
+    const bookingDay = weekdays[date.getUTCDay()];
+
+    if (!selectedAmenity.availableDays.includes(bookingDay)) {
+      return res.status(400).json({
+        success: false,
+        message: `Amenity is not available on ${bookingDay}`,
+      });
+    }
+
+    const maxDuration = Number(
+      selectedAmenity.maxBookingDurationHours
+    );
+
+    if (
+      !Number.isFinite(maxDuration) ||
+      maxDuration < 1 ||
+      maxDuration > 24
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid amenity maximum booking duration",
+      });
+    }
+
+    const durationMinutes = endMinutes - startMinutes;
+    const maxDurationMinutes = maxDuration * 60;
+
+    if (durationMinutes > maxDurationMinutes) {
+      return res.status(400).json({
+        success: false,
+        message: `Maximum booking duration is ${maxDuration} hours`,
+      });
+    }
+
+    // Acquire atomic amenity lock
     lockToken = crypto.randomUUID();
     amenityId = selectedAmenity._id;
 
@@ -99,27 +165,23 @@ const createBooking = async (req, res, next) => {
 
     if (!lockedAmenity) {
       lockToken = null;
-
       return res.status(409).json({
         success: false,
         message: "Another booking is being processed. Please try again.",
       });
     }
 
-    // Check overlapping bookings while holding the lock
+    // Check overlapping bookings
     const nextDay = new Date(date);
-nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
 
-const conflict = await Booking.findOne({
-  amenity: amenityId,
-  bookingDate: {
-    $gte: date,
-    $lt: nextDay,
-  },
-  status: { $ne: "Cancelled" },
-  startTime: { $lt: endTime },
-  endTime: { $gt: startTime },
-});
+    const conflict = await Booking.findOne({
+      amenity: amenityId,
+      bookingDate: { $gte: date, $lt: nextDay },
+      status: { $ne: "Cancelled" },
+      startTime: { $lt: endTime },
+      endTime: { $gt: startTime },
+    });
 
     if (conflict) {
       return res.status(409).json({
@@ -147,14 +209,10 @@ const conflict = await Booking.findOne({
   } catch (error) {
     next(error);
   } finally {
-    // Release only the lock acquired by this request
     if (lockToken && amenityId) {
       try {
         await Amenity.updateOne(
-          {
-            _id: amenityId,
-            bookingLockToken: lockToken,
-          },
+          { _id: amenityId, bookingLockToken: lockToken },
           {
             $set: {
               bookingLockUntil: null,
@@ -172,9 +230,7 @@ const conflict = await Booking.findOne({
 const getBookings = async (req, res, next) => {
   try {
     const filter =
-      req.user.role === "Admin"
-        ? {}
-        : { bookedBy: req.user._id };
+      req.user.role === "Admin" ? {} : { bookedBy: req.user._id };
 
     const bookings = await Booking.find(filter)
       .populate("amenity", "name category")
@@ -213,10 +269,10 @@ const cancelBooking = async (req, res, next) => {
       });
     }
 
-    if (booking.status === "Cancelled") {
+    if (["Cancelled", "CheckedIn", "Completed"].includes(booking.status)) {
       return res.status(400).json({
         success: false,
-        message: "Booking is already cancelled",
+        message: `Booking cannot be cancelled when status is ${booking.status}`,
       });
     }
 
@@ -233,8 +289,88 @@ const cancelBooking = async (req, res, next) => {
   }
 };
 
+const checkInBooking = async (req, res, next) => {
+  try {
+    const booking = await Booking.findById(req.params.id);
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found",
+      });
+    }
+
+    if (!(await canManageBooking(booking, req.user))) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to check in this booking",
+      });
+    }
+
+    if (booking.status !== "Confirmed") {
+      return res.status(400).json({
+        success: false,
+        message: "Only confirmed bookings can be checked in",
+      });
+    }
+
+    booking.status = "CheckedIn";
+    booking.checkedInAt = new Date();
+    await booking.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Booking check-in successful",
+      booking,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const checkOutBooking = async (req, res, next) => {
+  try {
+    const booking = await Booking.findById(req.params.id);
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found",
+      });
+    }
+
+    if (!(await canManageBooking(booking, req.user))) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to check out this booking",
+      });
+    }
+
+    if (booking.status !== "CheckedIn") {
+      return res.status(400).json({
+        success: false,
+        message: "Booking must be checked in before check-out",
+      });
+    }
+
+    booking.status = "Completed";
+    booking.checkedOutAt = new Date();
+    await booking.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Booking check-out successful",
+      booking,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createBooking,
   getBookings,
   cancelBooking,
+  checkInBooking,
+  checkOutBooking,
 };

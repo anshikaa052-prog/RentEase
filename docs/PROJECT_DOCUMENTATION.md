@@ -1,4 +1,4 @@
-# RentEase � Project Documentation
+# RentEase ï¿½ Project Documentation
 
 ## Project Overview
 RentEase is a property management platform designed for Tenants, Owners, Staff, and Admins.
@@ -16,7 +16,7 @@ RentEase is a property management platform designed for Tenants, Owners, Staff, 
 - Staff
 - Admin
 
-## Day 2 � Authentication System
+## Day 2 ï¿½ Authentication System
 
 ### 1. Register User
 - Method: POST
@@ -47,7 +47,7 @@ RentEase is a property management platform designed for Tenants, Owners, Staff, 
 - Requires: Bearer Token
 - Other roles receive 403 Access denied.
 
-## Day 3 � Property Management System
+## Day 3 ï¿½ Property Management System
 
 ### Property Model
 Fields:
@@ -123,7 +123,7 @@ and Staff assignment.
 ### Upcoming
 
 
-## Day 4 � Maintenance Request Management (26 December 2026)
+## Day 4 ï¿½ Maintenance Request Management (26 December 2026)
 
 ### MaintenanceRequest Model
 Created `server/models/MaintenanceRequest.js` with the following fields:
@@ -162,7 +162,7 @@ All endpoints require authentication.
 - Staff can update only requests assigned to them.
 - Invalid statuses are rejected.
 
-### Manual Testing � Day 4
+### Manual Testing ï¿½ Day 4
 
 - Maintenance request creation tested successfully.
 - Maintenance request listing and populated references tested.
@@ -175,7 +175,7 @@ All endpoints require authentication.
 
 
 
-## Day 5 � Real-Time Backend with Socket.IO
+## Day 5 ï¿½ Real-Time Backend with Socket.IO
 
 - Integrated Socket.IO with the existing Express HTTP server.
 - Added JWT-based authentication for Socket.IO connections.
@@ -186,7 +186,7 @@ All endpoints require authentication.
 - Maintenance updates are delivered to relevant users, property owners and administrators.
 - Added `resolvedAt` timestamp to maintenance requests when their status becomes Resolved.
 
-## Day 6 � React Dashboard and Real-Time Updates
+## Day 6 ï¿½ React Dashboard and Real-Time Updates
 
 - Built the React dashboard for RentEase.
 - Added login and registration integration with backend APIs.
@@ -196,7 +196,7 @@ All endpoints require authentication.
 - Added dashboard statistics and request filtering.
 - Added logout functionality.
 
-### Day 5�6 Testing
+### Day 5ï¿½6 Testing
 
 - Frontend production build completed successfully.
 - Backend and frontend started successfully.
@@ -215,7 +215,7 @@ All endpoints require authentication.
 - Day 6: Completed
 
 
-## Day 7 – Amenity Booking System
+## Day 7 â€“ Amenity Booking System
 
 ### 1. Overview
 Implemented the Amenity Booking System to allow users to view available property amenities and create, view, and cancel bookings.
@@ -264,8 +264,8 @@ All endpoints require authentication.
 - Backend startup and MongoDB connection: Passed
 
 ### 7. Development Status
-Day 7 – Amenity Booking System: Implementation and API testing completed.
-## Day 8 – Frontend Amenity & Booking UI
+Day 7 â€“ Amenity Booking System: Implementation and API testing completed.
+## Day 8 â€“ Frontend Amenity & Booking UI
 
 ### Features Implemented
 - Added Amenities listing page.
@@ -287,4 +287,49 @@ Day 7 – Amenity Booking System: Implementation and API testing completed.
 - Production frontend build successful.
 
 ### Development Status
-Day 8 – Completed.
+Day 8 â€“ Completed.
+
+## Day 9–10: Advanced Amenity & Complete Booking Management
+
+### Day 9 – Advanced Amenity Management
+
+Implemented:
+- Configurable amenity opening and closing hours.
+- Maximum booking duration configuration.
+- Weekly availability days.
+- Amenity editing functionality.
+- Amenity deactivation functionality.
+- Owner/Admin authorization for amenity management.
+- Validation for operating hours and booking settings.
+
+### Day 10 – Complete Booking Management
+
+Implemented:
+- Booking duration validation.
+- Available-day validation.
+- Opening and closing time validation.
+- Overlapping booking prevention.
+- Atomic amenity-level booking locks.
+- Booking cancellation with status restrictions.
+- Check-in functionality with timestamp.
+- Check-out functionality with timestamp.
+- Booking status lifecycle: Confirmed -> CheckedIn -> Completed.
+- Protection against cancelling completed or checked-in bookings.
+
+### Testing Results
+
+| Test | Result |
+|---|---|
+| Opening hours validation | Passed |
+| Maximum booking duration | Passed |
+| Available days validation | Passed |
+| Amenity editing | Passed |
+| Booking cancellation | Passed |
+| Check-in | Passed |
+| Check-out | Passed |
+| Overlapping booking prevention | Passed |
+
+### Development Status
+
+- Day 9: Advanced Amenity Management – Completed
+- Day 10: Complete Booking Management – Completed

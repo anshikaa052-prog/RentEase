@@ -6,9 +6,11 @@ const {
   createBooking,
   getBookings,
   cancelBooking,
+  checkInBooking,
+  checkOutBooking,
 } = require("../controllers/bookingController");
 
-const { protect } = require("../middleware/authMiddleware");
+const { protect, authorize } = require("../middleware/authMiddleware");
 const validateObjectId = require("../middleware/validateObjectId");
 
 router.use(protect);
@@ -18,5 +20,19 @@ router.route("/")
   .get(getBookings);
 
 router.patch("/:id/cancel", validateObjectId, cancelBooking);
+
+router.patch(
+  "/:id/check-in",
+  validateObjectId,
+  authorize("Owner", "Admin"),
+  checkInBooking
+);
+
+router.patch(
+  "/:id/check-out",
+  validateObjectId,
+  authorize("Owner", "Admin"),
+  checkOutBooking
+);
 
 module.exports = router;

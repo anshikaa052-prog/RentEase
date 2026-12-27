@@ -19,7 +19,29 @@ const initialAmenity = {
   description: "",
   category: "Gym",
   capacity: 10,
+  openingTime: "06:00",
+  closingTime: "22:00",
+  availableDays: [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+  ],
+  maxBookingDurationHours: 2,
 };
+
+const weekdays = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
 
 const initialBooking = {
   amenity: "",
@@ -77,6 +99,7 @@ function App() {
 
   const [form, setForm] = useState(initialForm);
   const [amenityForm, setAmenityForm] = useState(initialAmenity);
+  const [editingAmenityId, setEditingAmenityId] = useState("");
   const [bookingForm, setBookingForm] = useState(initialBooking);
 
   const [requests, setRequests] = useState([]);
@@ -332,7 +355,7 @@ function App() {
     }
   };
 
-  // Create amenity
+  // Create or update amenity
   const createAmenity = async (e) => {
     e.preventDefault();
 
@@ -341,14 +364,24 @@ function App() {
     setMessage("");
 
     try {
-      const response = await fetch(`${API}/api/amenities`, {
-        method: "POST",
-        headers: authHeaders,
-        body: JSON.stringify({
-          ...amenityForm,
-          capacity: Number(amenityForm.capacity),
-        }),
-      });
+      const isEditing = Boolean(editingAmenityId);
+
+      const response = await fetch(
+        isEditing
+          ? `${API}/api/amenities/${editingAmenityId}`
+          : `${API}/api/amenities`,
+        {
+          method: isEditing ? "PATCH" : "POST",
+          headers: authHeaders,
+          body: JSON.stringify({
+            ...amenityForm,
+            capacity: Number(amenityForm.capacity),
+            maxBookingDurationHours: Number(
+              amenityForm.maxBookingDurationHours
+            ),
+          }),
+        }
+      );
 
       const data = await response.json();
 
@@ -356,14 +389,85 @@ function App() {
         throw new Error(data.message || "Unable to create amenity");
       }
 
-      setMessage(data.message || "Amenity created successfully!");
+      setMessage(
+        data.message ||
+          (isEditing
+            ? "Amenity updated successfully!"
+            : "Amenity created successfully!")
+      );
+
       setAmenityForm(initialAmenity);
+      setEditingAmenityId("");
 
       await loadBookingData();
     } catch (err) {
       setError(err.message || "Amenity creation failed");
     } finally {
       setLoading(false);
+    }
+  };
+    // Edit amenity
+  const editAmenity = (amenity) => {
+    setAmenityForm({
+      property: amenity.property?._id || amenity.property || "",
+      name: amenity.name || "",
+      description: amenity.description || "",
+      category: amenity.category || "Other",
+      capacity: amenity.capacity || 1,
+      openingTime: amenity.openingTime || "06:00",
+      closingTime: amenity.closingTime || "22:00",
+      availableDays: amenity.availableDays || weekdays,
+      maxBookingDurationHours: amenity.maxBookingDurationHours || 2,
+    });
+
+    setEditingAmenityId(amenity._id);
+    setError("");
+    setMessage("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Reset amenity form
+  const resetAmenityForm = () => {
+    setAmenityForm(initialAmenity);
+    setEditingAmenityId("");
+    setError("");
+    setMessage("");
+  };
+
+  // Deactivate amenity
+  const deactivateAmenity = async (id) => {
+    const confirmed = window.confirm(
+      "Deactivate this amenity? It will no longer appear for new bookings."
+    );
+
+    if (!confirmed) return;
+
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch(
+        `${API}/api/amenities/${id}/deactivate`,
+        {
+          method: "PATCH",
+          headers: authHeaders,
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to deactivate amenity");
+      }
+
+      if (editingAmenityId === id) {
+        resetAmenityForm();
+      }
+
+      setMessage(data.message || "Amenity deactivated successfully!");
+      await loadBookingData();
+    } catch (err) {
+      setError(err.message || "Amenity deactivation failed");
     }
   };
 
@@ -443,10 +547,36 @@ function App() {
       }
 
       setMessage(data.message || "Booking cancelled successfully!");
-
       await loadBookingData();
     } catch (err) {
       setError(err.message || "Booking cancellation failed");
+    }
+  };
+
+  // Check-In and Check-Out
+  const updateBookingStatus = async (id, action) => {
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch(
+        `${API}/api/bookings/${id}/${action}`,
+        {
+          method: "PATCH",
+          headers: authHeaders,
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || `Unable to ${action} booking`);
+      }
+
+      setMessage(data.message || "Booking status updated successfully!");
+      await loadBookingData();
+    } catch (err) {
+      setError(err.message || "Booking status update failed");
     }
   };
 
@@ -512,7 +642,6 @@ function App() {
             </p>
 
             {error && <div className="alert error">{error}</div>}
-
             {message && <div className="alert success">{message}</div>}
 
             <form onSubmit={handleAuth}>
@@ -608,7 +737,9 @@ function App() {
 
         <button
           type="button"
-          className={`nav-item ${activePage === "dashboard" ? "active" : ""}`}
+          className={`nav-item ${
+            activePage === "dashboard" ? "active" : ""
+          }`}
           onClick={() => {
             setActivePage("dashboard");
             setError("");
@@ -621,7 +752,9 @@ function App() {
 
         <button
           type="button"
-          className={`nav-item ${activePage === "maintenance" ? "active" : ""}`}
+          className={`nav-item ${
+            activePage === "maintenance" ? "active" : ""
+          }`}
           onClick={() => {
             setActivePage("maintenance");
             setError("");
@@ -634,7 +767,9 @@ function App() {
 
         <button
           type="button"
-          className={`nav-item ${activePage === "amenities" ? "active" : ""}`}
+          className={`nav-item ${
+            activePage === "amenities" ? "active" : ""
+          }`}
           onClick={() => {
             setActivePage("amenities");
             setError("");
@@ -647,7 +782,9 @@ function App() {
 
         <button
           type="button"
-          className={`nav-item ${activePage === "book-amenity" ? "active" : ""}`}
+          className={`nav-item ${
+            activePage === "book-amenity" ? "active" : ""
+          }`}
           onClick={() => {
             setActivePage("book-amenity");
             setError("");
@@ -660,7 +797,9 @@ function App() {
 
         <button
           type="button"
-          className={`nav-item ${activePage === "my-bookings" ? "active" : ""}`}
+          className={`nav-item ${
+            activePage === "my-bookings" ? "active" : ""
+          }`}
           onClick={() => {
             setActivePage("my-bookings");
             setError("");
@@ -682,8 +821,8 @@ function App() {
           </div>
 
           <button className="logout-btn" onClick={logout}>
-            ↪
-          </button>
+  ↪ <span>Logout</span>
+</button>
         </div>
       </aside>
 
@@ -713,7 +852,6 @@ function App() {
         </header>
 
         {error && <div className="alert error">{error}</div>}
-
         {message && <div className="alert success">{message}</div>}
 
         {/* Dashboard */}
@@ -925,7 +1063,6 @@ function App() {
                       <th>PRIORITY</th>
                       <th>STATUS</th>
                       <th>ASSIGNED STAFF</th>
-
                       {["Owner", "Admin", "Staff"].includes(user?.role) && (
                         <th>ACTION</th>
                       )}
@@ -938,7 +1075,8 @@ function App() {
                         <td>
                           <strong>{request.title}</strong>
                           <small>
-                            {request.category} · {request.tenant?.name || "Tenant"}
+                            {request.category} ·{" "}
+                            {request.tenant?.name || "Tenant"}
                           </small>
                         </td>
 
@@ -1010,16 +1148,21 @@ function App() {
             </section>
           </>
         )}
-
-        {/* Amenities */}
+                {/* Amenities */}
         {activePage === "amenities" && (
           <>
             {["Owner", "Admin"].includes(user?.role) && (
               <section className="panel">
                 <div className="section-heading">
                   <div>
-                    <h2>Add Community Amenity</h2>
-                    <p>Register a facility for your property.</p>
+                    <h2>
+                      {editingAmenityId
+                        ? "Edit Community Amenity"
+                        : "Add Community Amenity"}
+                    </h2>
+                    <p>
+                      Configure facility details and booking rules.
+                    </p>
                   </div>
                 </div>
 
@@ -1056,7 +1199,7 @@ function App() {
                           name: e.target.value,
                         })
                       }
-                      placeholder="e.g. Community Gym"
+                      placeholder="Community Gym"
                     />
                   </label>
 
@@ -1093,6 +1236,81 @@ function App() {
                     />
                   </label>
 
+                  <label>
+                    Opening time
+                    <input
+                      type="time"
+                      required
+                      value={amenityForm.openingTime}
+                      onChange={(e) =>
+                        setAmenityForm({
+                          ...amenityForm,
+                          openingTime: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <label>
+                    Closing time
+                    <input
+                      type="time"
+                      required
+                      value={amenityForm.closingTime}
+                      onChange={(e) =>
+                        setAmenityForm({
+                          ...amenityForm,
+                          closingTime: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <label>
+                    Maximum booking duration (hours)
+                    <input
+                      type="number"
+                      min="1"
+                      max="24"
+                      required
+                      value={amenityForm.maxBookingDurationHours}
+                      onChange={(e) =>
+                        setAmenityForm({
+                          ...amenityForm,
+                          maxBookingDurationHours: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <fieldset className="wide">
+                    <legend>Available days</legend>
+
+                    <div className="amenity-days">
+                      {weekdays.map((day) => (
+                        <label className="day-option" key={day}>
+                          <input
+                            type="checkbox"
+                            checked={amenityForm.availableDays.includes(day)}
+                            onChange={(e) => {
+                              const availableDays = e.target.checked
+                                ? [...amenityForm.availableDays, day]
+                                : amenityForm.availableDays.filter(
+                                    (item) => item !== day
+                                  );
+
+                              setAmenityForm({
+                                ...amenityForm,
+                                availableDays,
+                              });
+                            }}
+                          />
+                          {day}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+
                   <label className="wide">
                     Description
                     <textarea
@@ -1108,87 +1326,108 @@ function App() {
                     />
                   </label>
 
-                  <div className="wide">
+                  <div className="wide booking-actions">
                     <button className="primary-btn" disabled={loading}>
-                      {loading ? "Creating..." : "+ Add Amenity"}
+                      {loading
+                        ? "Saving..."
+                        : editingAmenityId
+                          ? "Save Changes"
+                          : "+ Add Amenity"}
                     </button>
+
+                    {editingAmenityId && (
+                      <button
+                        type="button"
+                        className="secondary-btn"
+                        onClick={resetAmenityForm}
+                      >
+                        Cancel Edit
+                      </button>
+                    )}
                   </div>
                 </form>
               </section>
             )}
 
-            <section className="panel">
-              <div className="section-heading">
-                <div>
-                  <h2>Available Amenities</h2>
-                  <p>Explore and reserve community facilities.</p>
-                </div>
+            <section className="amenity-grid">
+              {amenities.map((amenity) => (
+                <article className="amenity-card" key={amenity._id}>
+                  <div className="amenity-icon">🏢</div>
 
-                <button className="refresh-btn" onClick={loadBookingData}>
-                  ↻ Refresh
-                </button>
-              </div>
+                  <div className="amenity-heading">
+                    <h3>{amenity.name}</h3>
+                    <span>{amenity.category}</span>
+                  </div>
 
-              <div className="amenity-grid">
-                {amenities.map((amenity) => (
-                  <article className="amenity-card" key={amenity._id}>
-                    <div className="amenity-icon">
-                      {amenity.category === "Gym"
-                        ? "🏋️"
-                        : amenity.category === "Swimming Pool"
-                          ? "🏊"
-                          : amenity.category === "Garden"
-                            ? "🌳"
-                            : amenity.category === "Sports Court"
-                              ? "🏸"
-                              : amenity.category === "Clubhouse"
-                                ? "🏢"
-                                : "✨"}
-                    </div>
+                  <p>{amenity.description || "Community facility"}</p>
 
-                    <span className="amenity-category">
-                      {amenity.category}
+                  <div className="amenity-details">
+                    <span>👥 Capacity: {amenity.capacity}</span>
+
+                    <span>
+                      🏠 {amenity.property?.title || "Property facility"}
                     </span>
 
-                    <h3>{amenity.name}</h3>
+                    <span>
+                      🕒 {amenity.openingTime || "06:00"} -{" "}
+                      {amenity.closingTime || "22:00"}
+                    </span>
 
-                    <p>{amenity.description || "Community facility"}</p>
+                    <span>
+                      ⏱️ Max duration:{" "}
+                      {amenity.maxBookingDurationHours || 2} hours
+                    </span>
 
-                    <div className="amenity-details">
-                      <span>👥 Capacity: {amenity.capacity}</span>
-                      <span>
-                        🏠 {amenity.property?.title || "Property facility"}
-                      </span>
-                    </div>
-
-                    <button
-                      className="primary-btn full"
-                      onClick={() => selectAmenity(amenity)}
-                    >
-                      Book This Amenity
-                    </button>
-                  </article>
-                ))}
-
-                {amenities.length === 0 && (
-                  <div className="empty-card">
-                    <span>🏢</span>
-                    <h3>No amenities available</h3>
-                    <p>There are no active amenities to display right now.</p>
+                    <span>
+                      📅 {(amenity.availableDays || weekdays).join(", ")}
+                    </span>
                   </div>
-                )}
-              </div>
+
+                  <button
+                    className="primary-btn full"
+                    onClick={() => selectAmenity(amenity)}
+                  >
+                    Book This Amenity
+                  </button>
+
+                  {["Owner", "Admin"].includes(user?.role) && (
+                    <div className="amenity-management-actions">
+                      <button
+                        type="button"
+                        className="secondary-btn"
+                        onClick={() => editAmenity(amenity)}
+                      >
+                        Edit
+                      </button>
+
+                      <button
+                        type="button"
+                        className="cancel-btn"
+                        onClick={() => deactivateAmenity(amenity._id)}
+                      >
+                        Deactivate
+                      </button>
+                    </div>
+                  )}
+                </article>
+              ))}
+
+              {amenities.length === 0 && (
+                <div className="empty-state">
+                  No active amenities available.
+                </div>
+              )}
             </section>
           </>
         )}
 
-        {/* Booking Form */}
+        {/* Book Amenity */}
         {activePage === "book-amenity" && (
-          <section className="panel booking-panel">
+          <section className="panel">
             <div className="section-heading">
               <div>
-                <h2>Reserve Your Amenity</h2>
-                <p>Select a facility and choose your preferred time slot.</p>
+                <h2>Book a Community Amenity</h2>
+                <p>Select your preferred facility and time slot.</p>
               </div>
             </div>
 
@@ -1205,11 +1444,11 @@ function App() {
                     })
                   }
                 >
-                  <option value="">Choose an amenity</option>
+                  <option value="">Choose amenity</option>
 
                   {amenities.map((amenity) => (
                     <option key={amenity._id} value={amenity._id}>
-                      {amenity.name} ({amenity.category})
+                      {amenity.name} - {amenity.category}
                     </option>
                   ))}
                 </select>
@@ -1218,8 +1457,24 @@ function App() {
               {selectedAmenity && (
                 <div className="selected-amenity wide">
                   <strong>{selectedAmenity.name}</strong>
+
                   <span>
                     Maximum capacity: {selectedAmenity.capacity} guests
+                  </span>
+
+                  <span>
+                    Hours: {selectedAmenity.openingTime || "06:00"} -{" "}
+                    {selectedAmenity.closingTime || "22:00"}
+                  </span>
+
+                  <span>
+                    Maximum duration:{" "}
+                    {selectedAmenity.maxBookingDurationHours || 2} hours
+                  </span>
+
+                  <span>
+                    Available:{" "}
+                    {(selectedAmenity.availableDays || weekdays).join(", ")}
                   </span>
                 </div>
               )}
@@ -1235,23 +1490,6 @@ function App() {
                     setBookingForm({
                       ...bookingForm,
                       bookingDate: e.target.value,
-                    })
-                  }
-                />
-              </label>
-
-              <label>
-                Number of guests
-                <input
-                  type="number"
-                  min="1"
-                  max={selectedAmenity?.capacity || undefined}
-                  required
-                  value={bookingForm.guests}
-                  onChange={(e) =>
-                    setBookingForm({
-                      ...bookingForm,
-                      guests: e.target.value,
                     })
                   }
                 />
@@ -1287,6 +1525,22 @@ function App() {
                 />
               </label>
 
+              <label>
+                Number of guests
+                <input
+                  type="number"
+                  min="1"
+                  required
+                  value={bookingForm.guests}
+                  onChange={(e) =>
+                    setBookingForm({
+                      ...bookingForm,
+                      guests: e.target.value,
+                    })
+                  }
+                />
+              </label>
+
               <label className="wide">
                 Additional notes
                 <textarea
@@ -1298,19 +1552,11 @@ function App() {
                       notes: e.target.value,
                     })
                   }
-                  placeholder="Any special instructions (optional)"
+                  placeholder="Any special requirements..."
                 />
               </label>
 
-              <div className="wide booking-actions">
-                <button
-                  type="button"
-                  className="secondary-btn"
-                  onClick={() => setActivePage("amenities")}
-                >
-                  Back to Amenities
-                </button>
-
+              <div className="wide">
                 <button
                   className="primary-btn"
                   disabled={bookingLoading || amenities.length === 0}
@@ -1331,18 +1577,22 @@ function App() {
                 <p>View and manage your amenity reservations.</p>
               </div>
 
-              <button className="refresh-btn" onClick={loadBookingData}>
+              <button
+                className="refresh-btn"
+                onClick={loadBookingData}
+              >
                 ↻ Refresh
               </button>
             </div>
 
             <div className="table-wrap">
-              <table className="booking-table">
+              <table>
                 <thead>
                   <tr>
                     <th>AMENITY</th>
+                    <th>PROPERTY</th>
                     <th>DATE</th>
-                    <th>TIME SLOT</th>
+                    <th>TIME</th>
                     <th>GUESTS</th>
                     <th>STATUS</th>
                     <th>ACTION</th>
@@ -1353,13 +1603,11 @@ function App() {
                   {bookings.map((booking) => (
                     <tr key={booking._id}>
                       <td>
-                        <strong>
-                          {booking.amenity?.name || "Amenity"}
-                        </strong>
-                        <small>
-                          {booking.property?.title || "Property"}
-                        </small>
+                        <strong>{booking.amenity?.name || "Amenity"}</strong>
+                        <small>{booking.amenity?.category}</small>
                       </td>
+
+                      <td>{booking.property?.title || "Property"}</td>
 
                       <td>{formatDate(booking.bookingDate)}</td>
 
@@ -1378,15 +1626,55 @@ function App() {
                       </td>
 
                       <td>
-                        {booking.status !== "Cancelled" ? (
+                        {["Owner", "Admin"].includes(user?.role) &&
+                          booking.status === "Confirmed" && (
+                            <button
+                              className="primary-btn"
+                              onClick={() =>
+                                updateBookingStatus(
+                                  booking._id,
+                                  "check-in"
+                                )
+                              }
+                            >
+                              Check In
+                            </button>
+                          )}
+
+                        {["Owner", "Admin"].includes(user?.role) &&
+                          booking.status === "CheckedIn" && (
+                            <button
+                              className="primary-btn"
+                              onClick={() =>
+                                updateBookingStatus(
+                                  booking._id,
+                                  "check-out"
+                                )
+                              }
+                            >
+                              Check Out
+                            </button>
+                          )}
+
+                        {![
+                          "Cancelled",
+                          "CheckedIn",
+                          "Completed",
+                        ].includes(booking.status) && (
                           <button
                             className="cancel-btn"
                             onClick={() => cancelBooking(booking._id)}
                           >
                             Cancel
                           </button>
-                        ) : (
+                        )}
+
+                        {booking.status === "Cancelled" && (
                           <span className="muted">Cancelled</span>
+                        )}
+
+                        {booking.status === "Completed" && (
+                          <span className="muted">Completed</span>
                         )}
                       </td>
                     </tr>
@@ -1394,8 +1682,8 @@ function App() {
 
                   {bookings.length === 0 && (
                     <tr>
-                      <td colSpan="6" className="empty">
-                        You haven't made any bookings yet.
+                      <td colSpan="7" className="empty">
+                        No bookings found.
                       </td>
                     </tr>
                   )}
@@ -1404,18 +1692,25 @@ function App() {
             </div>
           </section>
         )}
+
+        <footer className="footer">
+          RentEase · Property Maintenance & Amenity Management
+        </footer>
       </main>
     </div>
   );
 }
 
+// Statistics card
 function StatCard({ title, value, icon }) {
   return (
-    <article className="stat-card">
+    <div className="stat-card">
       <div className="stat-icon">{icon}</div>
-      <p>{title}</p>
-      <strong>{value}</strong>
-    </article>
+      <div>
+        <span>{title}</span>
+        <strong>{value}</strong>
+      </div>
+    </div>
   );
 }
 
