@@ -16,6 +16,7 @@ const userRoutes = require("./routes/userRoutes");
 const propertyRoutes = require("./routes/propertyRoutes");
 const maintenanceRoutes = require("./routes/maintenanceRoutes");
 const bookingRoutes = require("./routes/bookingRoutes");
+const analyticsRoutes = require("./routes/analyticsRoutes");
 
 const { notFound, errorHandler } = require("./middleware/errorMiddleware");
 
@@ -99,7 +100,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/properties", propertyRoutes);
 app.use("/api/maintenance", maintenanceRoutes);
 app.use("/api/bookings", bookingRoutes);
-
+app.use("/api/analytics", analyticsRoutes);
 // Error Handling
 app.use(notFound);
 app.use(errorHandler);
