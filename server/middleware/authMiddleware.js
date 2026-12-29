@@ -26,9 +26,17 @@ const protect = async (req, res, next) => {
       throw new Error("User not found");
     }
 
+    if (req.user.status === "Blocked") {
+      res.status(403);
+      throw new Error("Your account has been blocked");
+    }
+
     next();
   } catch (error) {
-    if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError") {
+    if (
+      error.name === "JsonWebTokenError" ||
+      error.name === "TokenExpiredError"
+    ) {
       res.status(401);
       return next(new Error("Invalid or expired token"));
     }

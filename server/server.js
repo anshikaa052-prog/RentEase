@@ -1,4 +1,4 @@
-
+﻿
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -18,6 +18,7 @@ const maintenanceRoutes = require("./routes/maintenanceRoutes");
 const bookingRoutes = require("./routes/bookingRoutes");
 const analyticsRoutes = require("./routes/analyticsRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const reportRoutes = require("./routes/reportRoutes");
 
 const { notFound, errorHandler } = require("./middleware/errorMiddleware");
 
@@ -103,6 +104,7 @@ app.use("/api/maintenance", maintenanceRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/reports", reportRoutes);
 
 // Error Handling
 app.use(notFound);
@@ -125,3 +127,4 @@ const startServer = async () => {
 };
 
 startServer();
+

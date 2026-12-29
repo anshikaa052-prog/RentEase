@@ -2,6 +2,11 @@ const express = require("express");
 const router = express.Router();
 
 const { protect, authorize } = require("../middleware/authMiddleware");
+const {
+  getUsers,
+  updateUserStatus,
+  deleteUser,
+} = require("../controllers/userController");
 
 router.get("/profile", protect, (req, res) => {
   res.status(200).json({
@@ -21,5 +26,9 @@ router.get(
     });
   }
 );
+
+router.get("/", protect, authorize("Admin"), getUsers);
+router.patch("/:id/status", protect, authorize("Admin"), updateUserStatus);
+router.delete("/:id", protect, authorize("Admin"), deleteUser);
 
 module.exports = router;

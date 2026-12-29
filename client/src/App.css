@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   font-family: Inter, "Segoe UI", Arial, sans-serif;
   color: #172b24;
   background: #f5f7f6;
@@ -1335,5 +1335,103 @@ td small {
 
   .topbar-actions {
     gap: 8px;
+  }
+}
+/* Day 13 - Admin User Management */
+.user-management-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 18px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.user-management-filters input,
+.user-management-filters select {
+  min-width: 160px;
+  flex: 1;
+  padding: 11px 13px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font: inherit;
+  outline: none;
+}
+
+.user-management-filters input:focus,
+.user-management-filters select:focus {
+  border-color: #16a34a;
+}
+
+.user-management-filters button {
+  white-space: nowrap;
+}
+
+.user-management-filters + .list-panel {
+  overflow: hidden;
+}
+
+@media (max-width: 768px) {
+  .user-management-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .user-management-filters input,
+  .user-management-filters select {
+    width: 100%;
+  }
+}
+
+/* Day 14 - Reports and CSV Export */
+.report-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.reports-summary-grid {
+  margin-bottom: 24px;
+}
+
+.report-table-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+
+.report-panel {
+  min-width: 0;
+  padding: 18px;
+  overflow: hidden;
+}
+
+.report-panel .section-heading {
+  margin-bottom: 14px;
+}
+
+.report-panel .table-container {
+  overflow-x: auto;
+}
+
+.report-panel table {
+  min-width: 700px;
+}
+
+@media (max-width: 600px) {
+  .report-export-actions {
+    flex-direction: column;
+  }
+
+  .report-export-actions button {
+    width: 100%;
+  }
+
+  .report-panel {
+    padding: 12px;
   }
 }

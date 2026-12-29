@@ -442,3 +442,82 @@ Day 11 - Dashboard Analytics & KPI Improvements: Completed.
 ### Development Status
 
 Day 12 - Notifications & Real-Time Updates Improvements: Completed.
+
+## Day 13 - Admin User Management
+
+### Features Implemented
+
+- Added Active and Blocked user account statuses.
+- Added Admin-only user listing API.
+- Implemented user search functionality.
+- Added role and status filters.
+- Added user status update functionality.
+- Implemented Block and Unblock actions.
+- Added user deletion functionality.
+- Prevented administrators from blocking or deleting their own account.
+- Prevented deletion of Admin accounts.
+- Blocked users from accessing protected APIs and logging in.
+
+### API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /api/users | Get users with search and filters |
+| PATCH | /api/users/:id/status | Update user status |
+| DELETE | /api/users/:id | Delete user |
+
+### Testing Results
+
+| Test | Result |
+|---|---|
+| Admin account login | Passed |
+| User Management page loading | Passed |
+| User listing display | Passed |
+| Backend syntax checks | Passed |
+| Frontend production build | Passed |
+
+### Development Status
+
+Day 13 - Admin User Management: Completed.
+
+## Day 14 - Reports & Data Export
+
+### Features Implemented
+
+- Created protected Reports API for Admin and Owner roles.
+- Added property, maintenance, and booking report summaries.
+- Added maintenance status summary.
+- Added booking status summary.
+- Displayed recent maintenance requests.
+- Displayed recent bookings.
+- Displayed property records.
+- Implemented Maintenance CSV export.
+- Implemented Bookings CSV export.
+- Implemented Properties CSV export.
+- Added role-based report filtering for property owners.
+- Added report refresh functionality.
+- Improved frontend character encoding for clean text and icons.
+
+### API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /api/reports | Get report summaries and recent records |
+| GET | /api/reports/export?type=maintenance | Export maintenance CSV |
+| GET | /api/reports/export?type=bookings | Export bookings CSV |
+| GET | /api/reports/export?type=properties | Export properties CSV |
+
+### Testing Results
+
+| Test | Result |
+|---|---|
+| Reports page loading | Passed |
+| Reports summary and tables display | Passed |
+| Backend syntax checks | Passed |
+| Frontend production build | Passed |
+| CSV downloads | Pending verification |
+
+### Development Status
+
+Day 14 - Reports & Data Export: Implemented.
+

@@ -82,7 +82,7 @@ function getToday() {
 }
 
 function formatDate(date) {
-  if (!date) return "â€”";
+  if (!date) return "-";
 
   return new Date(date).toLocaleDateString("en-IN", {
     day: "numeric",
@@ -118,6 +118,15 @@ function App() {
   const [properties, setProperties] = useState([]);
   const [amenities, setAmenities] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [adminUsers, setAdminUsers] = useState([]);
+  const [userSearch, setUserSearch] = useState("");
+  const [userRoleFilter, setUserRoleFilter] = useState("All");
+  const [userStatusFilter, setUserStatusFilter] = useState("All");
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [reportsData, setReportsData] = useState(null);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportDownloading, setReportDownloading] = useState("");
+
   const [analytics, setAnalytics] = useState(null);
   const [notifications, setNotifications] = useState([]);
 const [unreadCount, setUnreadCount] = useState(0);
@@ -740,11 +749,157 @@ const updateRequest = async (requestId, status) => {
     }
   };
 
+
+  // Admin User Management
+  const loadAdminUsers = async () => {
+    if (!token || user?.role !== "Admin") return;
+
+    try {
+      setUsersLoading(true);
+
+      const params = new URLSearchParams();
+      if (userSearch.trim()) params.set("search", userSearch.trim());
+      if (userRoleFilter !== "All") params.set("role", userRoleFilter);
+      if (userStatusFilter !== "All") params.set("status", userStatusFilter);
+
+      const response = await fetch(
+        `${API}/api/users?${params.toString()}`,
+        { headers: authHeaders }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load users");
+      }
+
+      setAdminUsers(data.users || []);
+      setError("");
+    } catch (err) {
+      setError(err.message || "Unable to load users");
+    } finally {
+      setUsersLoading(false);
+    }
+  };
+
+  const updateAdminUserStatus = async (id, status) => {
+    try {
+      const response = await fetch(`${API}/api/users/${id}/status`, {
+        method: "PATCH",
+        headers: authHeaders,
+        body: JSON.stringify({ status }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to update user status");
+      }
+
+      setAdminUsers((prev) =>
+        prev.map((item) => item._id === id ? data.user : item)
+      );
+      setMessage(`User ${status.toLowerCase()} successfully.`);
+      setError("");
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const deleteAdminUser = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this user?")) return;
+
+    try {
+      const response = await fetch(`${API}/api/users/${id}`, {
+        method: "DELETE",
+        headers: authHeaders,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to delete user");
+      }
+
+      setAdminUsers((prev) => prev.filter((item) => item._id !== id));
+      setMessage("User deleted successfully.");
+      setError("");
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   // Filter maintenance requests
   const filteredRequests =
     filter === "All"
       ? requests
       : requests.filter((request) => request.status === filter);
+
+  // Reports: load summary and recent records
+  const loadReports = async () => {
+    if (!token || !(user?.role === "Admin" || user?.role === "Owner")) return;
+
+    setReportsLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(`${API}/api/reports`, {
+        headers: authHeaders,
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load reports");
+      }
+
+      setReportsData(data);
+    } catch (err) {
+      setError(err.message || "Unable to load reports");
+    } finally {
+      setReportsLoading(false);
+    }
+  };
+
+  // Export reports as CSV
+  const downloadReport = async (type) => {
+    setReportDownloading(type);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch(
+        `${API}/api/reports/export?type=${encodeURIComponent(type)}`,
+        { headers: authHeaders }
+      );
+
+      if (!response.ok) {
+        let data = {};
+        try {
+          data = await response.json();
+        } catch {
+          data = {};
+        }
+        throw new Error(data.message || "Unable to export report");
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = `rentease-${type}-report.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      setMessage(`${type} report downloaded successfully.`);
+    } catch (err) {
+      setError(err.message || "Unable to download report");
+    } finally {
+      setReportDownloading("");
+    }
+  };
 
   // Role checks
   const isAdmin = user?.role === "Admin";
@@ -898,40 +1053,64 @@ const updateRequest = async (requestId, status) => {
                 className={activePage === "dashboard" ? "active" : ""}
                 onClick={() => setActivePage("dashboard")}
               >
-                <span>▦</span> Dashboard
+                <span className="nav-icon">•</span> Dashboard
               </button>
 
               <button
                 className={activePage === "maintenance" ? "active" : ""}
                 onClick={() => setActivePage("maintenance")}
               >
-                <span>🔧</span> Maintenance
+                <span className="nav-icon">•</span> Maintenance
               </button>
 
               <button
                 className={activePage === "amenities" ? "active" : ""}
                 onClick={() => setActivePage("amenities")}
               >
-                <span>🏢</span> Amenities
+                <span className="nav-icon">•</span> Amenities
               </button>
 
               <button
                 className={activePage === "book-amenity" ? "active" : ""}
                 onClick={() => setActivePage("book-amenity")}
               >
-                <span>📅</span> Book Amenity
+                <span className="nav-icon">•</span> Book Amenity
               </button>
 
               <button
                 className={activePage === "my-bookings" ? "active" : ""}
                 onClick={() => setActivePage("my-bookings")}
               >
-                <span>📋</span> My Bookings
+                <span className="nav-icon">•</span> My Bookings
               </button>
+
+              {(isAdmin || isOwner) && (
+                <button
+                  className={activePage === "reports" ? "active" : ""}
+                  onClick={() => {
+                    setActivePage("reports");
+                    loadReports();
+                  }}
+                >
+                  <span>Reports</span> Reports & Export
+                </button>
+              )}
+
+              {isAdmin && (
+                <button
+                  className={activePage === "users" ? "active" : ""}
+                  onClick={() => {
+                    setActivePage("users");
+                    loadAdminUsers();
+                  }}
+                >
+                  <span>Users</span> User Management
+                </button>
+              )}
             </nav>
 
             <button className="logout-btn" onClick={logout}>
-              ↪ Logout
+              Logout
             </button>
           </aside>
 
@@ -947,7 +1126,7 @@ const updateRequest = async (requestId, status) => {
                     ? "Amenities"
                     : activePage === "book-amenity"
                     ? "Book Amenity"
-                    : "My Bookings"}
+                    : activePage === "users" ? "User Management" : activePage === "reports" ? "Reports & Export" : "My Bookings"}
                 </h1>
 
                 <p>Welcome back, {user?.name || "User"}!</p>
@@ -961,7 +1140,7 @@ const updateRequest = async (requestId, status) => {
       onClick={() => setNotificationOpen((prev) => !prev)}
       aria-label="Notifications"
     >
-      <span>🔔</span>
+      <span>N</span>
 
       {unreadCount > 0 && (
         <span className="notification-badge">
@@ -1035,7 +1214,7 @@ const updateRequest = async (requestId, status) => {
                   title="Delete notification"
                   onClick={() => deleteNotification(notification._id)}
                 >
-                  ×
+                  Ã—
                 </button>
               </div>
             ))
@@ -1054,14 +1233,14 @@ const updateRequest = async (requestId, status) => {
             {error && (
               <div className="alert error">
                 {error}
-                <button onClick={() => setError("")}>×</button>
+                <button onClick={() => setError("")}>Ã—</button>
               </div>
             )}
 
             {message && (
               <div className="alert success">
                 {message}
-                <button onClick={() => setMessage("")}>×</button>
+                <button onClick={() => setMessage("")}>Ã—</button>
               </div>
             )}
 
@@ -1080,7 +1259,7 @@ const updateRequest = async (requestId, status) => {
                       loadBookingData();
                     }}
                   >
-                    ↻ Refresh
+                    Refresh
                   </button>
                 </div>
 
@@ -1474,7 +1653,7 @@ const updateRequest = async (requestId, status) => {
                               </td>
 
                               <td>
-                                {request.property?.title || "—"}
+                                {request.property?.title || "â€”"}
                               </td>
 
                               <td>{request.category}</td>
@@ -1744,7 +1923,7 @@ const updateRequest = async (requestId, status) => {
                   ) : (
                     amenities.map((amenity) => (
                       <div className="amenity-card" key={amenity._id}>
-                        <div className="amenity-icon">🏢</div>
+                        <div className="amenity-icon">A</div>
 
                         <div className="amenity-card-content">
                           <h3>{amenity.name}</h3>
@@ -1982,7 +2161,7 @@ const updateRequest = async (requestId, status) => {
                       loadDashboard();
                     }}
                   >
-                    ↻ Refresh
+                    Refresh
                   </button>
                 </div>
 
@@ -2022,15 +2201,15 @@ const updateRequest = async (requestId, status) => {
                             return (
                               <tr key={booking._id}>
                                 <td>
-                                  {booking.amenity?.name || "—"}
+                                  {booking.amenity?.name || "â€”"}
                                 </td>
 
                                 <td>
-                                  {booking.property?.title || "—"}
+                                  {booking.property?.title || "â€”"}
                                 </td>
 
                                 <td>
-                                  {booking.bookedBy?.name || "—"}
+                                  {booking.bookedBy?.name || "â€”"}
                                 </td>
 
                                 <td>
@@ -2101,6 +2280,326 @@ const updateRequest = async (requestId, status) => {
                 </div>
               </section>
             )}
+
+            {activePage === "users" && isAdmin && (
+              <section className="content-section">
+                <div className="section-heading">
+                  <div>
+                    <h2>User Management</h2>
+                    <p>View, search and manage registered users.</p>
+                  </div>
+
+                  <button
+                    className="secondary-btn"
+                    onClick={loadAdminUsers}
+                    disabled={usersLoading}
+                  >
+                    {usersLoading ? "Loading..." : "Refresh"}
+                  </button>
+                </div>
+
+                <div className="user-management-filters">
+                  <input
+                    type="text"
+                    placeholder="Search by name or email..."
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") loadAdminUsers();
+                    }}
+                  />
+
+                  <select
+                    value={userRoleFilter}
+                    onChange={(e) => {
+                      setUserRoleFilter(e.target.value);
+                      setTimeout(() => {}, 0);
+                    }}
+                  >
+                    <option value="All">All Roles</option>
+                    <option value="Tenant">Tenant</option>
+                    <option value="Owner">Owner</option>
+                    <option value="Staff">Staff</option>
+                    <option value="Admin">Admin</option>
+                  </select>
+
+                  <select
+                    value={userStatusFilter}
+                    onChange={(e) => setUserStatusFilter(e.target.value)}
+                  >
+                    <option value="All">All Statuses</option>
+                    <option value="Active">Active</option>
+                    <option value="Blocked">Blocked</option>
+                  </select>
+
+                  <button className="primary-btn" onClick={loadAdminUsers}>
+                    Apply Filters
+                  </button>
+                </div>
+
+                <div className="list-panel">
+                  {usersLoading ? (
+                    <p className="empty-state">Loading users...</p>
+                  ) : adminUsers.length === 0 ? (
+                    <p className="empty-state">No users found.</p>
+                  ) : (
+                    <div className="table-container">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Joined</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {adminUsers.map((item) => (
+                            <tr key={item._id}>
+                              <td>{item.name}</td>
+                              <td>{item.email}</td>
+                              <td>{item.role}</td>
+                              <td>
+                                <span className={`status-badge ${item.status === "Blocked" ? "cancelled" : "completed"}`}>
+                                  {item.status || "Active"}
+                                </span>
+                              </td>
+                              <td>{formatDate(item.createdAt)}</td>
+                              <td>
+                                <div className="booking-actions">
+                                  {item.role !== "Admin" && (
+                                    <>
+                                      <button
+                                        className={item.status === "Blocked" ? "primary-btn" : "secondary-btn"}
+                                        onClick={() =>
+                                          updateAdminUserStatus(
+                                            item._id,
+                                            item.status === "Blocked" ? "Active" : "Blocked"
+                                          )
+                                        }
+                                      >
+                                        {item.status === "Blocked" ? "Unblock" : "Block"}
+                                      </button>
+                                      <button
+                                        className="danger-btn"
+                                        onClick={() => deleteAdminUser(item._id)}
+                                      >
+                                        Delete
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {activePage === "reports" && (isAdmin || isOwner) && (
+              <section className="content-section">
+                <div className="section-heading">
+                  <div>
+                    <h2>Reports & Data Export</h2>
+                    <p>Review property activity and download reports as CSV files.</p>
+                  </div>
+                  <button
+                    className="secondary-btn"
+                    onClick={loadReports}
+                    disabled={reportsLoading}
+                  >
+                    {reportsLoading ? "Refreshing..." : "Refresh Reports"}
+                  </button>
+                </div>
+
+                <div className="report-export-actions">
+                  <button
+                    className="primary-btn"
+                    onClick={() => downloadReport("maintenance")}
+                    disabled={!!reportDownloading}
+                  >
+                    {reportDownloading === "maintenance" ? "Preparing..." : "Export Maintenance CSV"}
+                  </button>
+                  <button
+                    className="primary-btn"
+                    onClick={() => downloadReport("bookings")}
+                    disabled={!!reportDownloading}
+                  >
+                    {reportDownloading === "bookings" ? "Preparing..." : "Export Bookings CSV"}
+                  </button>
+                  <button
+                    className="primary-btn"
+                    onClick={() => downloadReport("properties")}
+                    disabled={!!reportDownloading}
+                  >
+                    {reportDownloading === "properties" ? "Preparing..." : "Export Properties CSV"}
+                  </button>
+                </div>
+
+                {reportsLoading && !reportsData ? (
+                  <p className="empty-state">Loading reports...</p>
+                ) : reportsData ? (
+                  <>
+                    <div className="stats-grid reports-summary-grid">
+                      <div className="stat-card">
+                        <span>Total Properties</span>
+                        <h2>{reportsData.summary?.totalProperties ?? 0}</h2>
+                      </div>
+                      <div className="stat-card">
+                        <span>Total Maintenance</span>
+                        <h2>{reportsData.summary?.totalMaintenance ?? 0}</h2>
+                      </div>
+                      <div className="stat-card">
+                        <span>Total Bookings</span>
+                        <h2>{reportsData.summary?.totalBookings ?? 0}</h2>
+                      </div>
+                      <div className="stat-card pending">
+                        <span>Pending Maintenance</span>
+                        <h2>{reportsData.summary?.pendingMaintenance ?? 0}</h2>
+                      </div>
+                      <div className="stat-card resolved">
+                        <span>Resolved Maintenance</span>
+                        <h2>{reportsData.summary?.resolvedMaintenance ?? 0}</h2>
+                      </div>
+                      <div className="stat-card progress">
+                        <span>Confirmed Bookings</span>
+                        <h2>{reportsData.summary?.confirmedBookings ?? 0}</h2>
+                      </div>
+                    </div>
+
+                    <div className="report-table-grid">
+                      <div className="list-panel report-panel">
+                        <div className="section-heading">
+                          <div>
+                            <h2>Recent Maintenance</h2>
+                            <p>Latest 10 maintenance requests</p>
+                          </div>
+                        </div>
+                        {reportsData.recentMaintenance?.length ? (
+                          <div className="table-container">
+                            <table>
+                              <thead>
+                                <tr>
+                                  <th>Request</th>
+                                  <th>Property</th>
+                                  <th>Tenant</th>
+                                  <th>Category</th>
+                                  <th>Priority</th>
+                                  <th>Status</th>
+                                  <th>Date</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {reportsData.recentMaintenance.map((item) => (
+                                  <tr key={item._id}>
+                                    <td>{item.title}</td>
+                                    <td>{item.property?.title || "—"}</td>
+                                    <td>{item.tenant?.name || "—"}</td>
+                                    <td>{item.category}</td>
+                                    <td>{item.priority}</td>
+                                    <td>{item.status}</td>
+                                    <td>{formatDate(item.createdAt)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : (
+                          <p className="empty-state">No maintenance records found.</p>
+                        )}
+                      </div>
+
+                      <div className="list-panel report-panel">
+                        <div className="section-heading">
+                          <div>
+                            <h2>Recent Bookings</h2>
+                            <p>Latest 10 amenity bookings</p>
+                          </div>
+                        </div>
+                        {reportsData.recentBookings?.length ? (
+                          <div className="table-container">
+                            <table>
+                              <thead>
+                                <tr>
+                                  <th>Property</th>
+                                  <th>Amenity</th>
+                                  <th>Booked By</th>
+                                  <th>Date</th>
+                                  <th>Time</th>
+                                  <th>Guests</th>
+                                  <th>Status</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {reportsData.recentBookings.map((item) => (
+                                  <tr key={item._id}>
+                                    <td>{item.property?.title || "—"}</td>
+                                    <td>{item.amenity?.name || "—"}</td>
+                                    <td>{item.bookedBy?.name || "—"}</td>
+                                    <td>{formatDate(item.bookingDate)}</td>
+                                    <td>{item.startTime} - {item.endTime}</td>
+                                    <td>{item.guests}</td>
+                                    <td>{item.status}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : (
+                          <p className="empty-state">No booking records found.</p>
+                        )}
+                      </div>
+
+                      <div className="list-panel report-panel">
+                        <div className="section-heading">
+                          <div>
+                            <h2>Properties</h2>
+                            <p>Latest 10 properties</p>
+                          </div>
+                        </div>
+                        {reportsData.properties?.length ? (
+                          <div className="table-container">
+                            <table>
+                              <thead>
+                                <tr>
+                                  <th>Property</th>
+                                  <th>City</th>
+                                  <th>Type</th>
+                                  <th>Units</th>
+                                  <th>Owner</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {reportsData.properties.map((item) => (
+                                  <tr key={item._id}>
+                                    <td>{item.title}</td>
+                                    <td>{item.city}</td>
+                                    <td>{item.propertyType}</td>
+                                    <td>{item.totalUnits}</td>
+                                    <td>{item.owner?.name || "—"}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : (
+                          <p className="empty-state">No properties found.</p>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <p className="empty-state">Click Refresh Reports to load report data.</p>
+                )}
+              </section>
+            )}
+
                       </main>
         </div>
       )}
