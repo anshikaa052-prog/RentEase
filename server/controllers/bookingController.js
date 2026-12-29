@@ -1,8 +1,8 @@
-
 const crypto = require("crypto");
 const Booking = require("../models/Booking");
 const Amenity = require("../models/Amenity");
 const Property = require("../models/Property");
+const { createNotification } = require("../utils/notificationService");
 
 const canManageBooking = async (booking, user) => {
   if (user.role === "Admin") return true;
@@ -12,6 +12,7 @@ const canManageBooking = async (booking, user) => {
   return property && property.owner.toString() === user._id.toString();
 };
 
+// Create Booking
 const createBooking = async (req, res, next) => {
   let lockToken = null;
   let amenityId = null;
@@ -201,6 +202,22 @@ const createBooking = async (req, res, next) => {
       notes,
     });
 
+    // Notify Property Owner
+    const property = await Property.findById(selectedAmenity.property);
+    const io = req.app.get("io");
+
+    if (property?.owner) {
+      await createNotification({
+        recipient: property.owner,
+        title: "New Amenity Booking",
+        message: `A new booking has been created for ${selectedAmenity.name}.`,
+        type: "Booking",
+        relatedId: booking._id,
+        relatedModel: "Booking",
+        io,
+      });
+    }
+
     return res.status(201).json({
       success: true,
       message: "Amenity booked successfully",
@@ -227,6 +244,7 @@ const createBooking = async (req, res, next) => {
   }
 };
 
+// Get Bookings
 const getBookings = async (req, res, next) => {
   try {
     const filter =
@@ -248,6 +266,7 @@ const getBookings = async (req, res, next) => {
   }
 };
 
+// Cancel Booking
 const cancelBooking = async (req, res, next) => {
   try {
     const booking = await Booking.findById(req.params.id);
@@ -279,6 +298,39 @@ const cancelBooking = async (req, res, next) => {
     booking.status = "Cancelled";
     await booking.save();
 
+    const io = req.app.get("io");
+
+    // Notify Property Owner
+    const property = await Property.findById(booking.property);
+
+    if (property?.owner) {
+      await createNotification({
+        recipient: property.owner,
+        title: "Booking Cancelled",
+        message: "An amenity booking has been cancelled.",
+        type: "Booking",
+        relatedId: booking._id,
+        relatedModel: "Booking",
+        io,
+      });
+    }
+
+    // Notify Tenant when cancellation is performed by Admin
+    if (
+      req.user.role === "Admin" &&
+      booking.bookedBy.toString() !== req.user._id.toString()
+    ) {
+      await createNotification({
+        recipient: booking.bookedBy,
+        title: "Booking Cancelled",
+        message: "Your amenity booking has been cancelled by an Admin.",
+        type: "Booking",
+        relatedId: booking._id,
+        relatedModel: "Booking",
+        io,
+      });
+    }
+
     res.status(200).json({
       success: true,
       message: "Booking cancelled successfully",
@@ -289,6 +341,7 @@ const cancelBooking = async (req, res, next) => {
   }
 };
 
+// Check In Booking
 const checkInBooking = async (req, res, next) => {
   try {
     const booking = await Booking.findById(req.params.id);
@@ -318,6 +371,16 @@ const checkInBooking = async (req, res, next) => {
     booking.checkedInAt = new Date();
     await booking.save();
 
+    await createNotification({
+      recipient: booking.bookedBy,
+      title: "Booking Check-In",
+      message: "Your amenity booking has been checked in successfully.",
+      type: "Booking",
+      relatedId: booking._id,
+      relatedModel: "Booking",
+      io: req.app.get("io"),
+    });
+
     res.status(200).json({
       success: true,
       message: "Booking check-in successful",
@@ -328,6 +391,7 @@ const checkInBooking = async (req, res, next) => {
   }
 };
 
+// Check Out Booking
 const checkOutBooking = async (req, res, next) => {
   try {
     const booking = await Booking.findById(req.params.id);
@@ -356,6 +420,16 @@ const checkOutBooking = async (req, res, next) => {
     booking.status = "Completed";
     booking.checkedOutAt = new Date();
     await booking.save();
+
+    await createNotification({
+      recipient: booking.bookedBy,
+      title: "Booking Completed",
+      message: "Your amenity booking has been checked out successfully.",
+      type: "Booking",
+      relatedId: booking._id,
+      relatedModel: "Booking",
+      io: req.app.get("io"),
+    });
 
     res.status(200).json({
       success: true,

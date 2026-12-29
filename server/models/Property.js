@@ -37,6 +37,12 @@ const propertySchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+    tenants: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
   },
   { timestamps: true }
 );

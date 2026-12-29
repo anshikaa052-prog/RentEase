@@ -1,6 +1,8 @@
+
 const MaintenanceRequest = require("../models/MaintenanceRequest");
 const Property = require("../models/Property");
 const User = require("../models/User");
+const { createNotification } = require("../utils/notificationService");
 
 const emitMaintenanceUpdate = (io, request, eventName) => {
   if (!io || !request) return;
@@ -68,6 +70,26 @@ const createMaintenanceRequest = async (req, res, next) => {
       });
     }
 
+    // Tenant can only create requests for assigned properties
+    if (
+      req.user.role === "Tenant" &&
+      !propertyExists.tenants.some(
+        (tenantId) => tenantId.toString() === req.user._id.toString()
+      )
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not assigned to this property",
+      });
+    }
+
+    if (req.user.role !== "Tenant") {
+      return res.status(403).json({
+        success: false,
+        message: "Only tenants can create maintenance requests",
+      });
+    }
+
     const request = await MaintenanceRequest.create({
       property,
       tenant: req.user._id,
@@ -82,10 +104,33 @@ const createMaintenanceRequest = async (req, res, next) => {
       .populate("tenant", "name email")
       .populate("assignedTo", "name email");
 
-    emitMaintenanceUpdate(
-      req.app.get("io"),
-      populatedRequest,
-      "maintenance:created"
+    const io = req.app.get("io");
+
+    emitMaintenanceUpdate(io, populatedRequest, "maintenance:created");
+
+    // Notify Property Owner and Admins
+    const adminUsers = await User.find({ role: "Admin" }).select("_id");
+
+    const recipients = new Set(
+      adminUsers.map((admin) => admin._id.toString())
+    );
+
+    if (propertyExists.owner) {
+      recipients.add(propertyExists.owner.toString());
+    }
+
+    await Promise.all(
+      [...recipients].map((recipient) =>
+        createNotification({
+          recipient,
+          title: "New Maintenance Request",
+          message: `A new maintenance request "${title}" has been submitted.`,
+          type: "Maintenance",
+          relatedId: request._id,
+          relatedModel: "MaintenanceRequest",
+          io,
+        })
+      )
     );
 
     res.status(201).json({
@@ -185,6 +230,11 @@ const updateMaintenanceStatus = async (req, res, next) => {
       });
     }
 
+    const previousStatus = request.status;
+    const previousAssignedTo = request.assignedTo
+      ? request.assignedTo.toString()
+      : null;
+
     const allowedStatuses = [
       "Pending",
       "In Progress",
@@ -248,11 +298,42 @@ const updateMaintenanceStatus = async (req, res, next) => {
       .populate("tenant", "name email")
       .populate("assignedTo", "name email");
 
-    emitMaintenanceUpdate(
-      req.app.get("io"),
-      populatedRequest,
-      "maintenance:updated"
-    );
+    const io = req.app.get("io");
+
+    emitMaintenanceUpdate(io, populatedRequest, "maintenance:updated");
+
+    // Notify Tenant when maintenance status changes
+    if (status && status !== previousStatus) {
+      await createNotification({
+        recipient: request.tenant,
+        title: "Maintenance Status Updated",
+        message: `Your maintenance request "${request.title}" is now ${status}.`,
+        type: "Maintenance",
+        relatedId: request._id,
+        relatedModel: "MaintenanceRequest",
+        io,
+      });
+    }
+
+    // Notify newly assigned Staff member
+    const currentAssignedTo = request.assignedTo
+      ? request.assignedTo.toString()
+      : null;
+
+    if (
+      currentAssignedTo &&
+      currentAssignedTo !== previousAssignedTo
+    ) {
+      await createNotification({
+        recipient: currentAssignedTo,
+        title: "Maintenance Request Assigned",
+        message: `A maintenance request "${request.title}" has been assigned to you.`,
+        type: "Maintenance",
+        relatedId: request._id,
+        relatedModel: "MaintenanceRequest",
+        io,
+      });
+    }
 
     res.status(200).json({
       success: true,

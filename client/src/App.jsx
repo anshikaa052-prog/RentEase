@@ -119,6 +119,10 @@ function App() {
   const [amenities, setAmenities] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [analytics, setAnalytics] = useState(null);
+  const [notifications, setNotifications] = useState([]);
+const [unreadCount, setUnreadCount] = useState(0);
+const [notificationOpen, setNotificationOpen] = useState(false);
+const [notificationLoading, setNotificationLoading] = useState(false);
 
   const [filter, setFilter] = useState("All");
   const [loading, setLoading] = useState(false);
@@ -131,6 +135,31 @@ function App() {
     "Content-Type": "application/json",
     Authorization: `Bearer ${token}`,
   };
+  // Load Notifications
+const loadNotifications = useCallback(async () => {
+  if (!token) return;
+
+  try {
+    setNotificationLoading(true);
+
+    const response = await fetch(`${API}/api/notifications`, {
+      headers: authHeaders,
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to load notifications");
+    }
+
+    setNotifications(data.notifications || []);
+    setUnreadCount(data.unreadCount || 0);
+  } catch (err) {
+    console.error("Notification loading failed:", err.message);
+  } finally {
+    setNotificationLoading(false);
+  }
+}, [token]);
 
   // Load maintenance dashboard and analytics
   const loadDashboard = useCallback(async () => {
@@ -205,11 +234,12 @@ function App() {
   }, [token]);
 
   useEffect(() => {
-    if (token) {
-      loadDashboard();
-      loadBookingData();
-    }
-  }, [token, loadDashboard, loadBookingData]);
+  if (token) {
+    loadDashboard();
+    loadBookingData();
+    loadNotifications();
+  }
+}, [token, loadDashboard, loadBookingData, loadNotifications]);
 
   // Socket.IO live maintenance updates
   useEffect(() => {
@@ -237,6 +267,18 @@ function App() {
         )
       );
     });
+    // Real-time notification updates
+socket.on("notification:new", (notification) => {
+  setNotifications((prev) => {
+    if (prev.some((item) => item._id === notification._id)) {
+      return prev;
+    }
+
+    return [notification, ...prev].slice(0, 50);
+  });
+
+  setUnreadCount((prev) => prev + 1);
+});
 
     socket.on("connect_error", (err) => {
       setError(`Live connection: ${err.message}`);
@@ -244,6 +286,98 @@ function App() {
 
     return () => socket.disconnect();
   }, [token]);
+
+  // Mark Single Notification as Read
+const markNotificationRead = async (id) => {
+  try {
+    const response = await fetch(
+      `${API}/api/notifications/${id}/read`,
+      {
+        method: "PATCH",
+        headers: authHeaders,
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to mark notification as read");
+    }
+
+    setNotifications((prev) =>
+      prev.map((item) =>
+        item._id === id ? data.notification : item
+      )
+    );
+
+    setUnreadCount((prev) =>
+      Math.max(
+        0,
+        prev - (notifications.find((item) => item._id === id)?.isRead ? 0 : 1)
+      )
+    );
+  } catch (err) {
+    setError(err.message);
+  }
+};
+
+// Mark All Notifications as Read
+const markAllNotificationsRead = async () => {
+  try {
+    const response = await fetch(
+      `${API}/api/notifications/read-all`,
+      {
+        method: "PATCH",
+        headers: authHeaders,
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to mark all as read");
+    }
+
+    setNotifications((prev) =>
+      prev.map((item) => ({ ...item, isRead: true }))
+    );
+
+    setUnreadCount(0);
+  } catch (err) {
+    setError(err.message);
+  }
+};
+
+// Delete Notification
+const deleteNotification = async (id) => {
+  try {
+    const notification = notifications.find((item) => item._id === id);
+
+    const response = await fetch(
+      `${API}/api/notifications/${id}`,
+      {
+        method: "DELETE",
+        headers: authHeaders,
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to delete notification");
+    }
+
+    setNotifications((prev) =>
+      prev.filter((item) => item._id !== id)
+    );
+
+    if (notification && !notification.isRead) {
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+    }
+  } catch (err) {
+    setError(err.message);
+  }
+};
 
   // Login and registration
   const handleAuth = async (e) => {
@@ -334,33 +468,33 @@ function App() {
   };
 
   // Update maintenance request status
-  const updateRequest = async (requestId, status) => {
-    setError("");
-    setMessage("");
+const updateRequest = async (requestId, status) => {
+  setError("");
+  setMessage("");
 
-    try {
-      const response = await fetch(
-        `${API}/api/maintenance/${requestId}/status`,
-        {
-          method: "PATCH",
-          headers: authHeaders,
-          body: JSON.stringify({ status }),
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to update request");
+  try {
+    const response = await fetch(
+      `${API}/api/maintenance/${requestId}`,
+      {
+        method: "PUT",
+        headers: authHeaders,
+        body: JSON.stringify({ status }),
       }
+    );
 
-      setMessage("Request status updated successfully!");
+    const data = await response.json();
 
-      await loadDashboard();
-    } catch (err) {
-      setError(err.message || "Unable to update request");
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to update request");
     }
-  };
+
+    setMessage("Request status updated successfully!");
+
+    await loadDashboard();
+  } catch (err) {
+    setError(err.message || "Unable to update request");
+  }
+};
 
   // Create or update amenity
   const saveAmenity = async (e) => {
@@ -819,9 +953,102 @@ function App() {
                 <p>Welcome back, {user?.name || "User"}!</p>
               </div>
 
-              <div className="topbar-role">
-                {user?.role}
+              <div className="topbar-actions">
+  <div className="notification-wrapper">
+    <button
+      type="button"
+      className="notification-bell"
+      onClick={() => setNotificationOpen((prev) => !prev)}
+      aria-label="Notifications"
+    >
+      <span>🔔</span>
+
+      {unreadCount > 0 && (
+        <span className="notification-badge">
+          {unreadCount > 99 ? "99+" : unreadCount}
+        </span>
+      )}
+    </button>
+
+    {notificationOpen && (
+      <div className="notification-dropdown">
+        <div className="notification-header">
+          <div>
+            <h3>Notifications</h3>
+            <p>{unreadCount} unread</p>
+          </div>
+
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              className="mark-all-btn"
+              onClick={markAllNotificationsRead}
+            >
+              Mark all read
+            </button>
+          )}
+        </div>
+
+        <div className="notification-list">
+          {notificationLoading ? (
+            <p className="notification-empty">
+              Loading notifications...
+            </p>
+          ) : notifications.length === 0 ? (
+            <p className="notification-empty">
+              No notifications yet.
+            </p>
+          ) : (
+            notifications.map((notification) => (
+              <div
+                key={notification._id}
+                className={`notification-item ${
+                  notification.isRead ? "read" : "unread"
+                }`}
+              >
+                <div
+                  className="notification-content"
+                  onClick={() => {
+                    if (!notification.isRead) {
+                      markNotificationRead(notification._id);
+                    }
+                  }}
+                >
+                  <div className="notification-item-heading">
+                    <strong>{notification.title}</strong>
+
+                    {!notification.isRead && (
+                      <span className="unread-dot"></span>
+                    )}
+                  </div>
+
+                  <p>{notification.message}</p>
+
+                  <small>
+                    {new Date(notification.createdAt).toLocaleString()}
+                  </small>
+                </div>
+
+                <button
+                  type="button"
+                  className="notification-delete"
+                  title="Delete notification"
+                  onClick={() => deleteNotification(notification._id)}
+                >
+                  ×
+                </button>
               </div>
+            ))
+          )}
+        </div>
+      </div>
+    )}
+  </div>
+
+  <div className="topbar-role">
+    {user?.role}
+  </div>
+</div>
             </header>
 
             {error && (

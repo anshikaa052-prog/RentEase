@@ -1,4 +1,5 @@
 const Property = require("../models/Property");
+const User = require("../models/User");
 
 // Create Property
 const createProperty = async (req, res, next) => {
@@ -56,13 +57,17 @@ const createProperty = async (req, res, next) => {
 // Get All Properties
 const getProperties = async (req, res, next) => {
   try {
-    const filter =
-      req.user.role === "Admin" ? {} : { owner: req.user._id };
+    let filter = {};
 
-    const properties = await Property.find(filter).populate(
-      "owner",
-      "name email"
-    );
+    if (req.user.role === "Owner") {
+      filter = { owner: req.user._id };
+    } else if (req.user.role === "Tenant") {
+      filter = { tenants: req.user._id };
+    }
+
+    const properties = await Property.find(filter)
+      .populate("owner", "name email")
+      .populate("tenants", "name email");
 
     res.status(200).json({
       success: true,
@@ -77,10 +82,9 @@ const getProperties = async (req, res, next) => {
 // Get Single Property
 const getPropertyById = async (req, res, next) => {
   try {
-    const property = await Property.findById(req.params.id).populate(
-      "owner",
-      "name email"
-    );
+    const property = await Property.findById(req.params.id)
+      .populate("owner", "name email")
+      .populate("tenants", "name email");
 
     if (!property) {
       return res.status(404).json({
@@ -89,10 +93,17 @@ const getPropertyById = async (req, res, next) => {
       });
     }
 
-    if (
-      req.user.role !== "Admin" &&
-      property.owner._id.toString() !== req.user._id.toString()
-    ) {
+    const isOwner =
+      req.user.role === "Owner" &&
+      property.owner._id.toString() === req.user._id.toString();
+
+    const isAssignedTenant =
+      req.user.role === "Tenant" &&
+      property.tenants.some(
+        (tenant) => tenant._id.toString() === req.user._id.toString()
+      );
+
+    if (req.user.role !== "Admin" && !isOwner && !isAssignedTenant) {
       return res.status(403).json({
         success: false,
         message: "Access denied",
@@ -192,10 +203,79 @@ const deleteProperty = async (req, res, next) => {
   }
 };
 
+// Assign Tenant to Property
+const assignTenantToProperty = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    if (!email?.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Tenant email is required",
+      });
+    }
+
+    const property = await Property.findById(req.params.id);
+
+    if (!property) {
+      return res.status(404).json({
+        success: false,
+        message: "Property not found",
+      });
+    }
+
+    if (
+      req.user.role !== "Admin" &&
+      (req.user.role !== "Owner" ||
+        property.owner.toString() !== req.user._id.toString())
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied",
+      });
+    }
+
+    const tenant = await User.findOne({
+      email: email.trim().toLowerCase(),
+      role: "Tenant",
+    });
+
+    if (!tenant) {
+      return res.status(404).json({
+        success: false,
+        message: "Tenant account not found",
+      });
+    }
+
+    if (
+      property.tenants.some(
+        (id) => id.toString() === tenant._id.toString()
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Tenant is already assigned to this property",
+      });
+    }
+
+    property.tenants.push(tenant._id);
+    await property.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Tenant assigned successfully",
+      property,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createProperty,
   getProperties,
   getPropertyById,
   updateProperty,
   deleteProperty,
+  assignTenantToProperty,
 };
