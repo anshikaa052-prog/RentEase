@@ -143,20 +143,30 @@ const createMaintenanceRequest = async (req, res, next) => {
   }
 };
 
-// Get Maintenance Requests
+
+// Get Maintenance Requests with Search, Filters and Pagination
 const getMaintenanceRequests = async (req, res, next) => {
   try {
-    let filter = {};
+    const {
+      search = "",
+      status = "",
+      priority = "",
+      page,
+      limit,
+    } = req.query;
 
+    const filter = {};
+
+    // Role-based access
     if (req.user.role === "Tenant") {
       filter.tenant = req.user._id;
     } else if (req.user.role === "Owner") {
-      const properties = await Property.find({
+      const ownedProperties = await Property.find({
         owner: req.user._id,
       }).select("_id");
 
       filter.property = {
-        $in: properties.map((item) => item._id),
+        $in: ownedProperties.map((property) => property._id),
       };
     } else if (req.user.role === "Staff") {
       filter.assignedTo = req.user._id;
@@ -167,21 +177,88 @@ const getMaintenanceRequests = async (req, res, next) => {
       });
     }
 
-    const requests = await MaintenanceRequest.find(filter)
+    const conditions = [filter];
+
+    // Search by title, description, category or property
+    if (search.trim()) {
+      const safeSearch = search.trim().replace(
+        /[.*+?^${}()|[\]\\]/g,
+        "\\$&"
+      );
+
+      const matchingProperties = await Property.find({
+        $or: [
+          { title: { $regex: safeSearch, $options: "i" } },
+          { address: { $regex: safeSearch, $options: "i" } },
+          { city: { $regex: safeSearch, $options: "i" } },
+        ],
+      }).select("_id");
+
+      conditions.push({
+        $or: [
+          { title: { $regex: safeSearch, $options: "i" } },
+          { description: { $regex: safeSearch, $options: "i" } },
+          { category: { $regex: safeSearch, $options: "i" } },
+          {
+            property: {
+              $in: matchingProperties.map((property) => property._id),
+            },
+          },
+        ],
+      });
+    }
+
+    if (status.trim()) {
+      conditions.push({ status: status.trim() });
+    }
+
+    if (priority.trim()) {
+      conditions.push({ priority: priority.trim() });
+    }
+
+    const finalFilter = { $and: conditions };
+
+    const paginationEnabled =
+      page !== undefined || limit !== undefined;
+
+    const currentPage = Math.max(1, Number.parseInt(page, 10) || 1);
+    const pageLimit = Math.min(
+      100,
+      Math.max(1, Number.parseInt(limit, 10) || 10)
+    );
+
+    const total = await MaintenanceRequest.countDocuments(finalFilter);
+
+    let query = MaintenanceRequest.find(finalFilter)
       .populate("property", "title address city")
       .populate("tenant", "name email")
       .populate("assignedTo", "name email")
       .sort({ createdAt: -1 });
 
+    if (paginationEnabled) {
+      query = query
+        .skip((currentPage - 1) * pageLimit)
+        .limit(pageLimit);
+    }
+
+    const requests = await query;
+
     res.status(200).json({
       success: true,
       count: requests.length,
+      total,
+      page: paginationEnabled ? currentPage : 1,
+      limit: paginationEnabled ? pageLimit : total,
+      pages: paginationEnabled
+        ? Math.ceil(total / pageLimit)
+        : 1,
       requests,
     });
   } catch (error) {
     next(error);
   }
 };
+
 
 // Update Maintenance Request
 const updateMaintenanceStatus = async (req, res, next) => {

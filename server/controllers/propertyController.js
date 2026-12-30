@@ -54,24 +54,82 @@ const createProperty = async (req, res, next) => {
   }
 };
 
-// Get All Properties
+// Get Properties with Search, Filters and Pagination
 const getProperties = async (req, res, next) => {
   try {
-    let filter = {};
+    const {
+      search = "",
+      city = "",
+      propertyType = "",
+      page,
+      limit,
+    } = req.query;
 
+    const filter = {};
+
+    // Role-based access
     if (req.user.role === "Owner") {
-      filter = { owner: req.user._id };
+      filter.owner = req.user._id;
     } else if (req.user.role === "Tenant") {
-      filter = { tenants: req.user._id };
+      filter.tenants = req.user._id;
     }
 
-    const properties = await Property.find(filter)
+    // Search across property fields
+    if (search.trim()) {
+      const safeSearch = search.trim().replace(
+        /[.*+?^${}()|[\]\\]/g,
+        "\\$&"
+      );
+
+      filter.$or = [
+        { title: { $regex: safeSearch, $options: "i" } },
+        { description: { $regex: safeSearch, $options: "i" } },
+        { address: { $regex: safeSearch, $options: "i" } },
+        { city: { $regex: safeSearch, $options: "i" } },
+      ];
+    }
+
+    if (city.trim()) {
+      filter.city = { $regex: `^${city.trim()}$`, $options: "i" };
+      delete filter.$or;
+    }
+
+    if (propertyType.trim()) {
+      filter.propertyType = propertyType.trim();
+    }
+
+    const paginationEnabled = page !== undefined || limit !== undefined;
+
+    const currentPage = Math.max(1, Number.parseInt(page, 10) || 1);
+    const pageLimit = Math.min(
+      100,
+      Math.max(1, Number.parseInt(limit, 10) || 10)
+    );
+
+    const total = await Property.countDocuments(filter);
+
+    let query = Property.find(filter)
       .populate("owner", "name email")
-      .populate("tenants", "name email");
+      .populate("tenants", "name email")
+      .sort({ createdAt: -1 });
+
+    if (paginationEnabled) {
+      query = query
+        .skip((currentPage - 1) * pageLimit)
+        .limit(pageLimit);
+    }
+
+    const properties = await query;
 
     res.status(200).json({
       success: true,
       count: properties.length,
+      total,
+      page: paginationEnabled ? currentPage : 1,
+      limit: paginationEnabled ? pageLimit : total,
+      pages: paginationEnabled
+        ? Math.ceil(total / pageLimit)
+        : 1,
       properties,
     });
   } catch (error) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import { io } from "socket.io-client";
 import "./App.css";
 import {
@@ -127,6 +127,31 @@ function App() {
   const [reportsLoading, setReportsLoading] = useState(false);
   const [reportDownloading, setReportDownloading] = useState("");
 
+  // Day 15: Advanced Search, Filters and Pagination
+  const PAGE_LIMIT = 10;
+  const [maintenanceSearch, setMaintenanceSearch] = useState("");
+  const [maintenanceStatus, setMaintenanceStatus] = useState("All");
+  const [maintenancePriority, setMaintenancePriority] = useState("All");
+  const [maintenancePage, setMaintenancePage] = useState(1);
+  const [maintenancePageData, setMaintenancePageData] = useState({ requests: [], total: 0, pages: 1 });
+  const [maintenancePageLoading, setMaintenancePageLoading] = useState(false);
+
+  const [bookingSearch, setBookingSearch] = useState("");
+  const [bookingStatus, setBookingStatus] = useState("All");
+  const [bookingFromDate, setBookingFromDate] = useState("");
+  const [bookingToDate, setBookingToDate] = useState("");
+  const [bookingPage, setBookingPage] = useState(1);
+  const [bookingPageData, setBookingPageData] = useState({ bookings: [], total: 0, pages: 1 });
+  const [bookingPageLoading, setBookingPageLoading] = useState(false);
+
+  const [propertySearch, setPropertySearch] = useState("");
+  const [propertyCity, setPropertyCity] = useState("");
+  const [propertyType, setPropertyType] = useState("All");
+  const [propertyPage, setPropertyPage] = useState(1);
+  const [propertyPageData, setPropertyPageData] = useState({ properties: [], total: 0, pages: 1 });
+  const [propertyPageLoading, setPropertyPageLoading] = useState(false);
+
+
   const [analytics, setAnalytics] = useState(null);
   const [notifications, setNotifications] = useState([]);
 const [unreadCount, setUnreadCount] = useState(0);
@@ -241,6 +266,80 @@ const loadNotifications = useCallback(async () => {
       setError(err.message || "Unable to load booking information");
     }
   }, [token]);
+
+
+  // Day 15: Paginated maintenance list
+  const loadMaintenancePage = useCallback(async () => {
+    if (!token) return;
+    try {
+      setMaintenancePageLoading(true);
+      const params = new URLSearchParams({ page: String(maintenancePage), limit: String(PAGE_LIMIT) });
+      if (maintenanceSearch.trim()) params.set("search", maintenanceSearch.trim());
+      if (maintenanceStatus !== "All") params.set("status", maintenanceStatus);
+      if (maintenancePriority !== "All") params.set("priority", maintenancePriority);
+      const response = await fetch(`${API}/api/maintenance?${params}`, { headers: authHeaders });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Unable to load maintenance requests");
+      setMaintenancePageData({ requests: data.requests || [], total: data.total ?? data.count ?? 0, pages: Math.max(1, data.pages || 1) });
+    } catch (err) {
+      setError(err.message || "Unable to load maintenance requests");
+    } finally {
+      setMaintenancePageLoading(false);
+    }
+  }, [token, maintenancePage, maintenanceSearch, maintenanceStatus, maintenancePriority]);
+
+  // Day 15: Paginated bookings list
+  const loadBookingPage = useCallback(async () => {
+    if (!token) return;
+    try {
+      setBookingPageLoading(true);
+      const params = new URLSearchParams({ page: String(bookingPage), limit: String(PAGE_LIMIT) });
+      if (bookingSearch.trim()) params.set("search", bookingSearch.trim());
+      if (bookingStatus !== "All") params.set("status", bookingStatus);
+      if (bookingFromDate) params.set("fromDate", bookingFromDate);
+      if (bookingToDate) params.set("toDate", bookingToDate);
+      const response = await fetch(`${API}/api/bookings?${params}`, { headers: authHeaders });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Unable to load bookings");
+      setBookingPageData({ bookings: data.bookings || [], total: data.total ?? data.count ?? 0, pages: Math.max(1, data.pages || 1) });
+    } catch (err) {
+      setError(err.message || "Unable to load bookings");
+    } finally {
+      setBookingPageLoading(false);
+    }
+  }, [token, bookingPage, bookingSearch, bookingStatus, bookingFromDate, bookingToDate]);
+
+  // Day 15: Paginated properties list
+  const loadPropertyPage = useCallback(async () => {
+    if (!token || !(user?.role === "Admin" || user?.role === "Owner")) return;
+    try {
+      setPropertyPageLoading(true);
+      const params = new URLSearchParams({ page: String(propertyPage), limit: String(PAGE_LIMIT) });
+      if (propertySearch.trim()) params.set("search", propertySearch.trim());
+      if (propertyCity.trim()) params.set("city", propertyCity.trim());
+      if (propertyType !== "All") params.set("propertyType", propertyType);
+      const response = await fetch(`${API}/api/properties?${params}`, { headers: authHeaders });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Unable to load properties");
+      setPropertyPageData({ properties: data.properties || [], total: data.total ?? data.count ?? 0, pages: Math.max(1, data.pages || 1) });
+    } catch (err) {
+      setError(err.message || "Unable to load properties");
+    } finally {
+      setPropertyPageLoading(false);
+    }
+  }, [token, user?.role, propertyPage, propertySearch, propertyCity, propertyType]);
+
+  useEffect(() => {
+    if (token && activePage === "maintenance") loadMaintenancePage();
+  }, [token, activePage, loadMaintenancePage]);
+
+  useEffect(() => {
+    if (token && activePage === "my-bookings") loadBookingPage();
+  }, [token, activePage, loadBookingPage]);
+
+  useEffect(() => {
+    if (token && activePage === "properties") loadPropertyPage();
+  }, [token, activePage, loadPropertyPage]);
 
   useEffect(() => {
   if (token) {
@@ -1063,6 +1162,15 @@ const updateRequest = async (requestId, status) => {
                 <span className="nav-icon">•</span> Maintenance
               </button>
 
+              {(isAdmin || isOwner) && (
+                <button
+                  className={activePage === "properties" ? "active" : ""}
+                  onClick={() => { setPropertyPage(1); setActivePage("properties"); }}
+                >
+                  <span className="nav-icon">•</span> Properties
+                </button>
+              )}
+
               <button
                 className={activePage === "amenities" ? "active" : ""}
                 onClick={() => setActivePage("amenities")}
@@ -1122,6 +1230,8 @@ const updateRequest = async (requestId, status) => {
                     ? "Dashboard"
                     : activePage === "maintenance"
                     ? "Maintenance Requests"
+                    : activePage === "properties"
+                    ? "Property Management"
                     : activePage === "amenities"
                     ? "Amenities"
                     : activePage === "book-amenity"
@@ -1214,7 +1324,7 @@ const updateRequest = async (requestId, status) => {
                   title="Delete notification"
                   onClick={() => deleteNotification(notification._id)}
                 >
-                  Ã—
+                  ×
                 </button>
               </div>
             ))
@@ -1233,14 +1343,14 @@ const updateRequest = async (requestId, status) => {
             {error && (
               <div className="alert error">
                 {error}
-                <button onClick={() => setError("")}>Ã—</button>
+                <button onClick={() => setError("")}>×</button>
               </div>
             )}
 
             {message && (
               <div className="alert success">
                 {message}
-                <button onClick={() => setMessage("")}>Ã—</button>
+                <button onClick={() => setMessage("")}>×</button>
               </div>
             )}
 
@@ -1610,98 +1720,81 @@ const updateRequest = async (requestId, status) => {
                 )}
 
                 <div className="list-panel">
-                  <div className="list-toolbar">
-                    <h3>All Requests</h3>
-
-                    <select
-                      value={filter}
-                      onChange={(e) => setFilter(e.target.value)}
-                    >
-                      <option>All</option>
-                      <option>Pending</option>
-                      <option>In Progress</option>
-                      <option>Resolved</option>
-                      <option>Rejected</option>
+                  <div className="section-heading">
+                    <div><h3>All Maintenance Requests</h3><p>{maintenancePageData.total} total records</p></div>
+                    <button className="secondary-btn" onClick={loadMaintenancePage}>Refresh</button>
+                  </div>
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:"12px",marginBottom:"18px"}}>
+                    <input type="search" value={maintenanceSearch} placeholder="Search title, property, category..." onChange={(e) => { setMaintenanceSearch(e.target.value); setMaintenancePage(1); }} />
+                    <select value={maintenanceStatus} onChange={(e) => { setMaintenanceStatus(e.target.value); setMaintenancePage(1); }}>
+                      <option value="All">All Statuses</option><option>Pending</option><option>In Progress</option><option>Resolved</option><option>Rejected</option>
+                    </select>
+                    <select value={maintenancePriority} onChange={(e) => { setMaintenancePriority(e.target.value); setMaintenancePage(1); }}>
+                      <option value="All">All Priorities</option><option>Low</option><option>Medium</option><option>High</option><option>Urgent</option>
                     </select>
                   </div>
-
-                  {filteredRequests.length === 0 ? (
-                    <p className="empty-state">
-                      No maintenance requests found.
-                    </p>
-                  ) : (
+                  {maintenancePageLoading ? <p className="empty-state">Loading maintenance requests...</p> : maintenancePageData.requests.length === 0 ? <p className="empty-state">No maintenance requests found.</p> : (
                     <div className="table-container">
                       <table>
-                        <thead>
-                          <tr>
-                            <th>Title</th>
-                            <th>Property</th>
-                            <th>Category</th>
-                            <th>Priority</th>
-                            <th>Status</th>
-                            <th>Date</th>
-                            {canManageBookings && <th>Action</th>}
-                          </tr>
-                        </thead>
-
+                        <thead><tr><th>Title</th><th>Property</th><th>Category</th><th>Priority</th><th>Status</th><th>Date</th>{canManageBookings && <th>Action</th>}</tr></thead>
                         <tbody>
-                          {filteredRequests.map((request) => (
+                          {maintenancePageData.requests.map((request) => (
                             <tr key={request._id}>
-                              <td>
-                                <strong>{request.title}</strong>
-                                <small>{request.description}</small>
-                              </td>
-
-                              <td>
-                                {request.property?.title || "â€”"}
-                              </td>
-
-                              <td>{request.category}</td>
-
-                              <td>
-                                <span
-                                  className={`priority-badge ${request.priority?.toLowerCase()}`}
-                                >
-                                  {request.priority}
-                                </span>
-                              </td>
-
-                              <td>
-                                <span
-                                  className={`status-badge ${request.status
-                                    ?.toLowerCase()
-                                    .replace(" ", "-")}`}
-                                >
-                                  {request.status}
-                                </span>
-                              </td>
-
+                              <td><strong>{request.title}</strong><small>{request.description}</small></td>
+                              <td>{request.property?.title || "—"}</td><td>{request.category}</td>
+                              <td><span className={`priority-badge ${request.priority?.toLowerCase()}`}>{request.priority}</span></td>
+                              <td><span className={`status-badge ${request.status?.toLowerCase().replace(/\s+/g,"-")}`}>{request.status}</span></td>
                               <td>{formatDate(request.createdAt)}</td>
-
-                              {canManageBookings && (
-                                <td>
-                                  <select
-                                    value={request.status}
-                                    onChange={(e) =>
-                                      updateRequest(
-                                        request._id,
-                                        e.target.value
-                                      )
-                                    }
-                                  >
-                                    <option>Pending</option>
-                                    <option>In Progress</option>
-                                    <option>Resolved</option>
-                                    <option>Rejected</option>
-                                  </select>
-                                </td>
-                              )}
+                              {canManageBookings && <td><select value={request.status} onChange={(e) => updateRequest(request._id,e.target.value)}><option>Pending</option><option>In Progress</option><option>Resolved</option><option>Rejected</option></select></td>}
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
                   )}
+                  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"12px",flexWrap:"wrap",marginTop:"18px"}}>
+                    <span>Page {maintenancePage} of {maintenancePageData.pages} · {maintenancePageData.total} records</span>
+                    <div style={{display:"flex",gap:"8px"}}>
+                      <button className="secondary-btn" disabled={maintenancePage <= 1 || maintenancePageLoading} onClick={() => setMaintenancePage((p) => Math.max(1,p-1))}>Previous</button>
+                      <button className="secondary-btn" disabled={maintenancePage >= maintenancePageData.pages || maintenancePageLoading} onClick={() => setMaintenancePage((p) => p+1)}>Next</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {activePage === "properties" && (isAdmin || isOwner) && (
+              <section className="content-section">
+                <div className="section-heading">
+                  <div><h2>Property Management</h2><p>Search, filter and browse your properties.</p></div>
+                  <button className="secondary-btn" onClick={loadPropertyPage}>Refresh</button>
+                </div>
+                <div className="list-panel">
+                  <h3>{propertyPageData.total} Total Properties</h3>
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:"12px",margin:"16px 0"}}>
+                    <input type="search" value={propertySearch} placeholder="Search title or address..." onChange={(e) => { setPropertySearch(e.target.value); setPropertyPage(1); }} />
+                    <input type="text" value={propertyCity} placeholder="Filter by city" onChange={(e) => { setPropertyCity(e.target.value); setPropertyPage(1); }} />
+                    <select value={propertyType} onChange={(e) => { setPropertyType(e.target.value); setPropertyPage(1); }}>
+                      <option value="All">All Property Types</option><option>Apartment</option><option>House</option><option>Villa</option><option>Commercial</option><option>Other</option>
+                    </select>
+                  </div>
+                  {propertyPageLoading ? <p className="empty-state">Loading properties...</p> : propertyPageData.properties.length === 0 ? <p className="empty-state">No properties found.</p> : (
+                    <div className="table-container">
+                      <table>
+                        <thead><tr><th>Property</th><th>Address</th><th>City</th><th>Type</th><th>Units</th><th>Owner</th></tr></thead>
+                        <tbody>{propertyPageData.properties.map((property) => (
+                          <tr key={property._id}><td><strong>{property.title || "—"}</strong></td><td>{property.address || "—"}</td><td>{property.city || "—"}</td><td>{property.propertyType || "—"}</td><td>{property.totalUnits ?? "—"}</td><td>{property.owner?.name || "—"}</td></tr>
+                        ))}</tbody>
+                      </table>
+                    </div>
+                  )}
+                  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"12px",flexWrap:"wrap",marginTop:"18px"}}>
+                    <span>Page {propertyPage} of {propertyPageData.pages} · {propertyPageData.total} records</span>
+                    <div style={{display:"flex",gap:"8px"}}>
+                      <button className="secondary-btn" disabled={propertyPage <= 1 || propertyPageLoading} onClick={() => setPropertyPage((p) => Math.max(1,p-1))}>Previous</button>
+                      <button className="secondary-btn" disabled={propertyPage >= propertyPageData.pages || propertyPageLoading} onClick={() => setPropertyPage((p) => p+1)}>Next</button>
+                    </div>
+                  </div>
                 </div>
               </section>
             )}
@@ -2166,110 +2259,36 @@ const updateRequest = async (requestId, status) => {
                 </div>
 
                 <div className="list-panel">
-                  {bookings.length === 0 ? (
-                    <p className="empty-state">
-                      No bookings found.
-                    </p>
-                  ) : (
+                  <div className="section-heading">
+                    <div><h3>Bookings</h3><p>{bookingPageData.total} total records</p></div>
+                    <button className="secondary-btn" onClick={() => { loadBookingData(); loadDashboard(); loadBookingPage(); }}>Refresh</button>
+                  </div>
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:"12px",marginBottom:"18px"}}>
+                    <input type="search" value={bookingSearch} placeholder="Search amenity, property, user..." onChange={(e) => { setBookingSearch(e.target.value); setBookingPage(1); }} />
+                    <select value={bookingStatus} onChange={(e) => { setBookingStatus(e.target.value); setBookingPage(1); }}>
+                      <option value="All">All Statuses</option><option>Pending</option><option>Confirmed</option><option>CheckedIn</option><option>Completed</option><option>Cancelled</option>
+                    </select>
+                    <div className="form-group"><label>From date</label><input type="date" value={bookingFromDate} onChange={(e) => { setBookingFromDate(e.target.value); setBookingPage(1); }} /></div>
+                    <div className="form-group"><label>To date</label><input type="date" value={bookingToDate} min={bookingFromDate || undefined} onChange={(e) => { setBookingToDate(e.target.value); setBookingPage(1); }} /></div>
+                  </div>
+                  {bookingPageLoading ? <p className="empty-state">Loading bookings...</p> : bookingPageData.bookings.length === 0 ? <p className="empty-state">No bookings found.</p> : (
                     <div className="table-container">
                       <table>
-                        <thead>
-                          <tr>
-                            <th>Amenity</th>
-                            <th>Property</th>
-                            <th>Booked By</th>
-                            <th>Date</th>
-                            <th>Time</th>
-                            <th>Guests</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                          </tr>
-                        </thead>
-
+                        <thead><tr><th>Amenity</th><th>Property</th><th>Booked By</th><th>Date</th><th>Time</th><th>Guests</th><th>Status</th><th>Actions</th></tr></thead>
                         <tbody>
-                          {bookings.map((booking) => {
-                            const isCreator =
-                              booking.bookedBy?._id === user?._id ||
-                              booking.bookedBy === user?._id;
-
-                            const canCancel =
-                              booking.status !== "Cancelled" &&
-                              booking.status !== "CheckedIn" &&
-                              booking.status !== "Completed" &&
-                              (isCreator || isAdmin);
-
+                          {bookingPageData.bookings.map((booking) => {
+                            const isCreator = booking.bookedBy?._id === user?._id || booking.bookedBy === user?._id;
+                            const canCancel = booking.status !== "Cancelled" && booking.status !== "CheckedIn" && booking.status !== "Completed" && (isCreator || isAdmin);
                             return (
                               <tr key={booking._id}>
-                                <td>
-                                  {booking.amenity?.name || "â€”"}
-                                </td>
-
-                                <td>
-                                  {booking.property?.title || "â€”"}
-                                </td>
-
-                                <td>
-                                  {booking.bookedBy?.name || "â€”"}
-                                </td>
-
-                                <td>
-                                  {formatDate(booking.bookingDate)}
-                                </td>
-
-                                <td>
-                                  {booking.startTime} - {booking.endTime}
-                                </td>
-
-                                <td>{booking.guests}</td>
-
-                                <td>
-                                  <span
-                                    className={`status-badge ${booking.status
-                                      ?.toLowerCase()
-                                      .replace(" ", "-")}`}
-                                  >
-                                    {booking.status}
-                                  </span>
-                                </td>
-
-                                <td>
-                                  <div className="booking-actions">
-                                    {canCancel && (
-                                      <button
-                                        className="danger-btn"
-                                        onClick={() =>
-                                          cancelBooking(booking._id)
-                                        }
-                                      >
-                                        Cancel
-                                      </button>
-                                    )}
-
-                                    {canManageBookings &&
-                                      booking.status === "Confirmed" && (
-                                        <button
-                                          className="primary-btn"
-                                          onClick={() =>
-                                            checkInBooking(booking._id)
-                                          }
-                                        >
-                                          Check In
-                                        </button>
-                                      )}
-
-                                    {canManageBookings &&
-                                      booking.status === "CheckedIn" && (
-                                        <button
-                                          className="primary-btn"
-                                          onClick={() =>
-                                            checkOutBooking(booking._id)
-                                          }
-                                        >
-                                          Check Out
-                                        </button>
-                                      )}
-                                  </div>
-                                </td>
+                                <td>{booking.amenity?.name || "—"}</td><td>{booking.property?.title || "—"}</td><td>{booking.bookedBy?.name || "—"}</td>
+                                <td>{formatDate(booking.bookingDate)}</td><td>{booking.startTime} - {booking.endTime}</td><td>{booking.guests}</td>
+                                <td><span className={`status-badge ${booking.status?.toLowerCase().replace(/\s+/g,"-")}`}>{booking.status}</span></td>
+                                <td><div className="booking-actions">
+                                  {canCancel && <button className="danger-btn" onClick={() => cancelBooking(booking._id)}>Cancel</button>}
+                                  {canManageBookings && booking.status === "Confirmed" && <button className="primary-btn" onClick={() => checkInBooking(booking._id)}>Check In</button>}
+                                  {canManageBookings && booking.status === "CheckedIn" && <button className="primary-btn" onClick={() => checkOutBooking(booking._id)}>Check Out</button>}
+                                </div></td>
                               </tr>
                             );
                           })}
@@ -2277,6 +2296,13 @@ const updateRequest = async (requestId, status) => {
                       </table>
                     </div>
                   )}
+                  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"12px",flexWrap:"wrap",marginTop:"18px"}}>
+                    <span>Page {bookingPage} of {bookingPageData.pages} · {bookingPageData.total} records</span>
+                    <div style={{display:"flex",gap:"8px"}}>
+                      <button className="secondary-btn" disabled={bookingPage <= 1 || bookingPageLoading} onClick={() => setBookingPage((p) => Math.max(1,p-1))}>Previous</button>
+                      <button className="secondary-btn" disabled={bookingPage >= bookingPageData.pages || bookingPageLoading} onClick={() => setBookingPage((p) => p+1)}>Next</button>
+                    </div>
+                  </div>
                 </div>
               </section>
             )}
