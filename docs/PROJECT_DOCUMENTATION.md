@@ -565,3 +565,29 @@ Day 14 - Reports & Data Export: Implemented.
 
 Day 15 - Advanced Search, Filters & Pagination: Completed.
 
+
+## Day 16 – Advanced Dashboard & Analytics Improvements
+
+### Features Implemented
+- Improved dashboard KPI cards.
+- Added Resolution Rate calculation.
+- Added Active Amenities percentage.
+- Added Booking Completion percentage.
+- Added Monthly Activity chart for the last 6 months.
+- Displayed monthly maintenance requests and booking trends.
+- Preserved existing maintenance status, priority and booking charts.
+- Preserved recent maintenance and booking activity sections.
+
+### Backend Improvements
+- Enhanced analytics controller with monthly aggregation.
+- Added role-based analytics for Admin, Owner, Tenant and Staff.
+- Preserved existing access restrictions and analytics data.
+- Added summary performance rates.
+
+### Validation
+- Backend analytics controller syntax check passed.
+- Backend analytics routes syntax check passed.
+- Frontend production build successful.
+- Dashboard UI and analytics tested successfully.
+
+**Day 16 Status: Completed**

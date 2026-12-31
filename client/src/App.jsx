@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { io } from "socket.io-client";
 import "./App.css";
 import {
@@ -1359,7 +1359,7 @@ const updateRequest = async (requestId, status) => {
                 <div className="section-heading">
                   <div>
                     <h2>Overview</h2>
-                    <p>Property activity and performance summary</p>
+                    <p>Live property, maintenance and amenity performance overview</p>
                   </div>
 
                   <button
@@ -1412,6 +1412,21 @@ const updateRequest = async (requestId, status) => {
                   <div className="stat-card">
                     <span>Total Bookings</span>
                     <h2>{analytics?.summary?.totalBookings ?? 0}</h2>
+                  </div>
+
+                  <div className="stat-card">
+                    <span>Resolution Rate</span>
+                    <h2>{analytics?.summary?.resolutionRate ?? 0}%</h2>
+                  </div>
+
+                  <div className="stat-card">
+                    <span>Active Amenities</span>
+                    <h2>{analytics?.summary?.activeAmenityRate ?? 0}%</h2>
+                  </div>
+
+                  <div className="stat-card">
+                    <span>Booking Completion</span>
+                    <h2>{analytics?.summary?.bookingCompletionRate ?? 0}%</h2>
                   </div>
 
                   {isAdmin && (
@@ -1485,18 +1500,29 @@ const updateRequest = async (requestId, status) => {
 
                     <div className="chart-wrap">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart
-                          data={analytics?.bookingsByStatus || []}
-                        >
+                        <BarChart data={analytics?.bookingsByStatus || []}>
                           <CartesianGrid strokeDasharray="3 3" />
                           <XAxis dataKey="name" />
                           <YAxis allowDecimals={false} />
                           <Tooltip />
-                          <Bar
-                            dataKey="count"
-                            name="Bookings"
-                            fill="#16A34A"
-                          />
+                          <Bar dataKey="count" name="Bookings" fill="#16A34A" />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+
+                  <div className="chart-panel">
+                    <h2>Monthly Activity (Last 6 Months)</h2>
+                    <div className="chart-wrap">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={analytics?.monthlyTrends || []}>
+                          <CartesianGrid strokeDasharray="3 3" />
+                          <XAxis dataKey="month" />
+                          <YAxis allowDecimals={false} />
+                          <Tooltip />
+                          <Legend />
+                          <Bar dataKey="requests" name="Maintenance Requests" fill="#2563EB" radius={[5, 5, 0, 0]} />
+                          <Bar dataKey="bookings" name="Bookings" fill="#16A34A" radius={[5, 5, 0, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
