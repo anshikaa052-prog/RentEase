@@ -1,5 +1,64 @@
 const User = require("../models/User");
 
+
+const updateMyProfile = async (req, res, next) => {
+  try {
+    const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+
+    if (!name || name.length < 2 || name.length > 60) {
+      res.status(400);
+      throw new Error("Name must be between 2 and 60 characters");
+    }
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailPattern.test(email) || email.length > 120) {
+      res.status(400);
+      throw new Error("Please enter a valid email address");
+    }
+
+    const existingUser = await User.findOne({
+      email,
+      _id: { $ne: req.user._id },
+    });
+
+    if (existingUser) {
+      res.status(409);
+      throw new Error("This email address is already in use");
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      res.status(404);
+      throw new Error("User not found");
+    }
+
+    user.name = name;
+    user.email = email;
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Profile updated successfully",
+      user: {
+        id: user._id,
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        createdAt: user.createdAt,
+      },
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      res.status(409);
+      error.message = "This email address is already in use";
+    }
+    next(error);
+  }
+};
+
 const getUsers = async (req, res, next) => {
   try {
     const {
@@ -126,6 +185,7 @@ const deleteUser = async (req, res, next) => {
 };
 
 module.exports = {
+  updateMyProfile,
   getUsers,
   updateUserStatus,
   deleteUser,

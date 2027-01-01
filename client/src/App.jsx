@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import { io } from "socket.io-client";
 import "./App.css";
 import {
@@ -103,6 +103,12 @@ function App() {
   const [mode, setMode] = useState("login");
   const [activePage, setActivePage] = useState("dashboard");
 
+  const [profileForm, setProfileForm] = useState({
+    name: user?.name || "",
+    email: user?.email || "",
+  });
+  const [profileSaving, setProfileSaving] = useState(false);
+
   const [authForm, setAuthForm] = useState({
     name: "",
     email: "",
@@ -164,6 +170,12 @@ const [notificationLoading, setNotificationLoading] = useState(false);
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (user) {
+      setProfileForm({ name: user.name || "", email: user.email || "" });
+    }
+  }, [user]);
 
   const authHeaders = {
     "Content-Type": "application/json",
@@ -1000,6 +1012,39 @@ const updateRequest = async (requestId, status) => {
     }
   };
 
+  // Day 17: Update the signed-in user's profile
+  const updateMyProfile = async (e) => {
+    e.preventDefault();
+    setProfileSaving(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API}/api/users/profile`, {
+        method: "PATCH",
+        headers: authHeaders,
+        body: JSON.stringify({
+          name: profileForm.name.trim(),
+          email: profileForm.email.trim().toLowerCase(),
+        }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to update profile");
+      }
+
+      setUser(data.user);
+      localStorage.setItem("rentease_user", JSON.stringify(data.user));
+      setProfileForm({ name: data.user.name, email: data.user.email });
+      setMessage(data.message || "Profile updated successfully");
+    } catch (err) {
+      setError(err.message || "Unable to update profile");
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
   // Role checks
   const isAdmin = user?.role === "Admin";
   const isOwner = user?.role === "Owner";
@@ -1152,14 +1197,14 @@ const updateRequest = async (requestId, status) => {
                 className={activePage === "dashboard" ? "active" : ""}
                 onClick={() => setActivePage("dashboard")}
               >
-                <span className="nav-icon">•</span> Dashboard
+                <span className="nav-icon">â€¢</span> Dashboard
               </button>
 
               <button
                 className={activePage === "maintenance" ? "active" : ""}
                 onClick={() => setActivePage("maintenance")}
               >
-                <span className="nav-icon">•</span> Maintenance
+                <span className="nav-icon">â€¢</span> Maintenance
               </button>
 
               {(isAdmin || isOwner) && (
@@ -1167,7 +1212,7 @@ const updateRequest = async (requestId, status) => {
                   className={activePage === "properties" ? "active" : ""}
                   onClick={() => { setPropertyPage(1); setActivePage("properties"); }}
                 >
-                  <span className="nav-icon">•</span> Properties
+                  <span className="nav-icon">â€¢</span> Properties
                 </button>
               )}
 
@@ -1175,21 +1220,21 @@ const updateRequest = async (requestId, status) => {
                 className={activePage === "amenities" ? "active" : ""}
                 onClick={() => setActivePage("amenities")}
               >
-                <span className="nav-icon">•</span> Amenities
+                <span className="nav-icon">â€¢</span> Amenities
               </button>
 
               <button
                 className={activePage === "book-amenity" ? "active" : ""}
                 onClick={() => setActivePage("book-amenity")}
               >
-                <span className="nav-icon">•</span> Book Amenity
+                <span className="nav-icon">â€¢</span> Book Amenity
               </button>
 
               <button
                 className={activePage === "my-bookings" ? "active" : ""}
                 onClick={() => setActivePage("my-bookings")}
               >
-                <span className="nav-icon">•</span> My Bookings
+                <span className="nav-icon">â€¢</span> My Bookings
               </button>
 
               {(isAdmin || isOwner) && (
@@ -1215,6 +1260,18 @@ const updateRequest = async (requestId, status) => {
                   <span>Users</span> User Management
                 </button>
               )}
+
+              <button
+                className={activePage === "profile" ? "active" : ""}
+                onClick={() => {
+                  setProfileForm({ name: user?.name || "", email: user?.email || "" });
+                  setError("");
+                  setMessage("");
+                  setActivePage("profile");
+                }}
+              >
+                <span className="nav-icon">â€¢</span> My Profile
+              </button>
             </nav>
 
             <button className="logout-btn" onClick={logout}>
@@ -1236,7 +1293,7 @@ const updateRequest = async (requestId, status) => {
                     ? "Amenities"
                     : activePage === "book-amenity"
                     ? "Book Amenity"
-                    : activePage === "users" ? "User Management" : activePage === "reports" ? "Reports & Export" : "My Bookings"}
+                    : activePage === "users" ? "User Management" : activePage === "reports" ? "Reports & Export" : activePage === "profile" ? "My Profile" : "My Bookings"}
                 </h1>
 
                 <p>Welcome back, {user?.name || "User"}!</p>
@@ -1250,7 +1307,7 @@ const updateRequest = async (requestId, status) => {
       onClick={() => setNotificationOpen((prev) => !prev)}
       aria-label="Notifications"
     >
-      <span>N</span>
+      <span aria-hidden="true">{"\u{1F514}"}</span>
 
       {unreadCount > 0 && (
         <span className="notification-badge">
@@ -1324,7 +1381,7 @@ const updateRequest = async (requestId, status) => {
                   title="Delete notification"
                   onClick={() => deleteNotification(notification._id)}
                 >
-                  ×
+                  Ã—
                 </button>
               </div>
             ))
@@ -1343,15 +1400,94 @@ const updateRequest = async (requestId, status) => {
             {error && (
               <div className="alert error">
                 {error}
-                <button onClick={() => setError("")}>×</button>
+                <button onClick={() => setError("")}>Ã—</button>
               </div>
             )}
 
             {message && (
               <div className="alert success">
                 {message}
-                <button onClick={() => setMessage("")}>×</button>
+                <button onClick={() => setMessage("")}>Ã—</button>
               </div>
+            )}
+
+            {activePage === "profile" && (
+              <section className="content-section profile-section">
+                <div className="profile-layout">
+                  <div className="profile-summary-card">
+                    <div className="profile-avatar">
+                      {(user?.name || "U").charAt(0).toUpperCase()}
+                    </div>
+                    <h2>{user?.name || "User"}</h2>
+                    <p>{user?.email || ""}</p>
+                    <span className="profile-role-badge">{user?.role || "Tenant"}</span>
+                    <div className="profile-account-meta">
+                      <span>Account status</span>
+                      <strong className={user?.status === "Blocked" ? "status-blocked" : "status-active"}>
+                        {user?.status || "Active"}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="profile-form-card">
+                    <div className="section-heading">
+                      <div>
+                        <h2>Personal Information</h2>
+                        <p>Update the name and email linked to your RentEase account.</p>
+                      </div>
+                    </div>
+
+                    <form onSubmit={updateMyProfile}>
+                      <div className="form-group">
+                        <label htmlFor="profile-name">Full Name</label>
+                        <input
+                          id="profile-name"
+                          type="text"
+                          value={profileForm.name}
+                          onChange={(e) => setProfileForm((prev) => ({ ...prev, name: e.target.value }))}
+                          minLength={2}
+                          maxLength={60}
+                          autoComplete="name"
+                          placeholder="Enter your full name"
+                          required
+                        />
+                      </div>
+
+                      <div className="form-group">
+                        <label htmlFor="profile-email">Email Address</label>
+                        <input
+                          id="profile-email"
+                          type="email"
+                          value={profileForm.email}
+                          onChange={(e) => setProfileForm((prev) => ({ ...prev, email: e.target.value }))}
+                          maxLength={120}
+                          autoComplete="email"
+                          placeholder="Enter your email address"
+                          required
+                        />
+                      </div>
+
+                      <div className="profile-form-actions">
+                        <button
+                          type="button"
+                          className="secondary-btn"
+                          disabled={profileSaving}
+                          onClick={() => setProfileForm({ name: user?.name || "", email: user?.email || "" })}
+                        >
+                          Reset
+                        </button>
+                        <button type="submit" className="primary-btn" disabled={profileSaving}>
+                          {profileSaving ? "Saving..." : "Save Changes"}
+                        </button>
+                      </div>
+                    </form>
+
+                    <p className="profile-security-note">
+                      Your account role and status are managed by the system administrator and cannot be changed here.
+                    </p>
+                  </div>
+                </div>
+              </section>
             )}
 
             {activePage === "dashboard" && (
@@ -1767,7 +1903,7 @@ const updateRequest = async (requestId, status) => {
                           {maintenancePageData.requests.map((request) => (
                             <tr key={request._id}>
                               <td><strong>{request.title}</strong><small>{request.description}</small></td>
-                              <td>{request.property?.title || "—"}</td><td>{request.category}</td>
+                              <td>{request.property?.title || "â€”"}</td><td>{request.category}</td>
                               <td><span className={`priority-badge ${request.priority?.toLowerCase()}`}>{request.priority}</span></td>
                               <td><span className={`status-badge ${request.status?.toLowerCase().replace(/\s+/g,"-")}`}>{request.status}</span></td>
                               <td>{formatDate(request.createdAt)}</td>
@@ -1779,7 +1915,7 @@ const updateRequest = async (requestId, status) => {
                     </div>
                   )}
                   <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"12px",flexWrap:"wrap",marginTop:"18px"}}>
-                    <span>Page {maintenancePage} of {maintenancePageData.pages} · {maintenancePageData.total} records</span>
+                    <span>Page {maintenancePage} of {maintenancePageData.pages} Â· {maintenancePageData.total} records</span>
                     <div style={{display:"flex",gap:"8px"}}>
                       <button className="secondary-btn" disabled={maintenancePage <= 1 || maintenancePageLoading} onClick={() => setMaintenancePage((p) => Math.max(1,p-1))}>Previous</button>
                       <button className="secondary-btn" disabled={maintenancePage >= maintenancePageData.pages || maintenancePageLoading} onClick={() => setMaintenancePage((p) => p+1)}>Next</button>
@@ -1809,13 +1945,13 @@ const updateRequest = async (requestId, status) => {
                       <table>
                         <thead><tr><th>Property</th><th>Address</th><th>City</th><th>Type</th><th>Units</th><th>Owner</th></tr></thead>
                         <tbody>{propertyPageData.properties.map((property) => (
-                          <tr key={property._id}><td><strong>{property.title || "—"}</strong></td><td>{property.address || "—"}</td><td>{property.city || "—"}</td><td>{property.propertyType || "—"}</td><td>{property.totalUnits ?? "—"}</td><td>{property.owner?.name || "—"}</td></tr>
+                          <tr key={property._id}><td><strong>{property.title || "â€”"}</strong></td><td>{property.address || "â€”"}</td><td>{property.city || "â€”"}</td><td>{property.propertyType || "â€”"}</td><td>{property.totalUnits ?? "â€”"}</td><td>{property.owner?.name || "â€”"}</td></tr>
                         ))}</tbody>
                       </table>
                     </div>
                   )}
                   <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"12px",flexWrap:"wrap",marginTop:"18px"}}>
-                    <span>Page {propertyPage} of {propertyPageData.pages} · {propertyPageData.total} records</span>
+                    <span>Page {propertyPage} of {propertyPageData.pages} Â· {propertyPageData.total} records</span>
                     <div style={{display:"flex",gap:"8px"}}>
                       <button className="secondary-btn" disabled={propertyPage <= 1 || propertyPageLoading} onClick={() => setPropertyPage((p) => Math.max(1,p-1))}>Previous</button>
                       <button className="secondary-btn" disabled={propertyPage >= propertyPageData.pages || propertyPageLoading} onClick={() => setPropertyPage((p) => p+1)}>Next</button>
@@ -2307,7 +2443,7 @@ const updateRequest = async (requestId, status) => {
                             const canCancel = booking.status !== "Cancelled" && booking.status !== "CheckedIn" && booking.status !== "Completed" && (isCreator || isAdmin);
                             return (
                               <tr key={booking._id}>
-                                <td>{booking.amenity?.name || "—"}</td><td>{booking.property?.title || "—"}</td><td>{booking.bookedBy?.name || "—"}</td>
+                                <td>{booking.amenity?.name || "â€”"}</td><td>{booking.property?.title || "â€”"}</td><td>{booking.bookedBy?.name || "â€”"}</td>
                                 <td>{formatDate(booking.bookingDate)}</td><td>{booking.startTime} - {booking.endTime}</td><td>{booking.guests}</td>
                                 <td><span className={`status-badge ${booking.status?.toLowerCase().replace(/\s+/g,"-")}`}>{booking.status}</span></td>
                                 <td><div className="booking-actions">
@@ -2323,7 +2459,7 @@ const updateRequest = async (requestId, status) => {
                     </div>
                   )}
                   <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"12px",flexWrap:"wrap",marginTop:"18px"}}>
-                    <span>Page {bookingPage} of {bookingPageData.pages} · {bookingPageData.total} records</span>
+                    <span>Page {bookingPage} of {bookingPageData.pages} Â· {bookingPageData.total} records</span>
                     <div style={{display:"flex",gap:"8px"}}>
                       <button className="secondary-btn" disabled={bookingPage <= 1 || bookingPageLoading} onClick={() => setBookingPage((p) => Math.max(1,p-1))}>Previous</button>
                       <button className="secondary-btn" disabled={bookingPage >= bookingPageData.pages || bookingPageLoading} onClick={() => setBookingPage((p) => p+1)}>Next</button>
@@ -2551,8 +2687,8 @@ const updateRequest = async (requestId, status) => {
                                 {reportsData.recentMaintenance.map((item) => (
                                   <tr key={item._id}>
                                     <td>{item.title}</td>
-                                    <td>{item.property?.title || "—"}</td>
-                                    <td>{item.tenant?.name || "—"}</td>
+                                    <td>{item.property?.title || "â€”"}</td>
+                                    <td>{item.tenant?.name || "â€”"}</td>
                                     <td>{item.category}</td>
                                     <td>{item.priority}</td>
                                     <td>{item.status}</td>
@@ -2591,9 +2727,9 @@ const updateRequest = async (requestId, status) => {
                               <tbody>
                                 {reportsData.recentBookings.map((item) => (
                                   <tr key={item._id}>
-                                    <td>{item.property?.title || "—"}</td>
-                                    <td>{item.amenity?.name || "—"}</td>
-                                    <td>{item.bookedBy?.name || "—"}</td>
+                                    <td>{item.property?.title || "â€”"}</td>
+                                    <td>{item.amenity?.name || "â€”"}</td>
+                                    <td>{item.bookedBy?.name || "â€”"}</td>
                                     <td>{formatDate(item.bookingDate)}</td>
                                     <td>{item.startTime} - {item.endTime}</td>
                                     <td>{item.guests}</td>
@@ -2634,7 +2770,7 @@ const updateRequest = async (requestId, status) => {
                                     <td>{item.city}</td>
                                     <td>{item.propertyType}</td>
                                     <td>{item.totalUnits}</td>
-                                    <td>{item.owner?.name || "—"}</td>
+                                    <td>{item.owner?.name || "â€”"}</td>
                                   </tr>
                                 ))}
                               </tbody>
@@ -2660,3 +2796,4 @@ const updateRequest = async (requestId, status) => {
 }
 
 export default App;
+

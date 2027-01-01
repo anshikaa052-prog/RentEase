@@ -591,3 +591,30 @@ Day 15 - Advanced Search, Filters & Pagination: Completed.
 - Dashboard UI and analytics tested successfully.
 
 **Day 16 Status: Completed**
+
+## Day 17 - User Profile & Account Settings
+
+### Features Implemented
+- Added My Profile page.
+- Added profile editing functionality.
+- Users can update their name and email.
+- Profile changes are saved through the backend API.
+- Updated user information is reflected in the frontend.
+- Protected user role and account status.
+- Improved profile page styling and responsiveness.
+- Fixed notification bell icon.
+
+### Backend Improvements
+- Updated user profile controller.
+- Updated user routes.
+- Preserved authentication and role-based authorization.
+
+### Testing Results
+- Profile page loading: Passed
+- Name update: Passed
+- Email update: Tested
+- Profile persistence: Tested
+- Frontend production build: Passed
+- Notification bell display: Fixed
+
+**Day 17 Status: Implementation and testing completed.**

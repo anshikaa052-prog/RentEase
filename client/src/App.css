@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   font-family: Inter, "Segoe UI", Arial, sans-serif;
   color: #172b24;
   background: #f5f7f6;
@@ -1473,3 +1473,109 @@ td small {
   }
 }
 
+
+
+/* Day 17 - Profile and account settings */
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.8fr) minmax(0, 1.6fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.profile-summary-card,
+.profile-form-card {
+  padding: 26px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+
+.profile-summary-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.profile-avatar {
+  display: grid;
+  width: 82px;
+  height: 82px;
+  place-items: center;
+  margin-bottom: 16px;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 4px solid #f5faf6;
+  border-radius: 50%;
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.profile-summary-card h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 19px;
+}
+
+.profile-summary-card > p {
+  max-width: 100%;
+  margin: 7px 0 14px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.profile-role-badge {
+  padding: 7px 13px;
+  color: var(--primary-dark);
+  background: var(--primary-soft);
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.profile-account-meta {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 24px;
+  padding-top: 17px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.profile-account-meta span { color: var(--muted); }
+.status-active { color: var(--primary); }
+.status-blocked { color: #dc2626; }
+
+.profile-form-card .section-heading { margin-bottom: 24px; }
+.profile-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.profile-security-note {
+  margin: 22px 0 0;
+  padding: 12px 14px;
+  color: #65736b;
+  background: #f5f8f6;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 850px) {
+  .profile-layout { grid-template-columns: 1fr; }
+  .profile-summary-card { max-width: none; }
+}
+
+@media (max-width: 480px) {
+  .profile-summary-card,
+  .profile-form-card { padding: 19px; }
+  .profile-form-actions { flex-direction: column-reverse; }
+  .profile-form-actions button { width: 100%; }
+}

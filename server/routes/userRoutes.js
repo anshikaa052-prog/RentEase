@@ -3,10 +3,13 @@ const router = express.Router();
 
 const { protect, authorize } = require("../middleware/authMiddleware");
 const {
+  updateMyProfile,
   getUsers,
   updateUserStatus,
   deleteUser,
 } = require("../controllers/userController");
+
+router.patch("/profile", protect, updateMyProfile);
 
 router.get("/profile", protect, (req, res) => {
   res.status(200).json({
