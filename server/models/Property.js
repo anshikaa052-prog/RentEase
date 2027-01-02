@@ -47,4 +47,8 @@ const propertySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+propertySchema.index({ owner: 1, createdAt: -1 });
+propertySchema.index({ tenants: 1, createdAt: -1 });
+propertySchema.index({ city: 1, propertyType: 1 });
+
 module.exports = mongoose.model("Property", propertySchema);

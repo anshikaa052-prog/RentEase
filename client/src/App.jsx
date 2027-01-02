@@ -1197,14 +1197,14 @@ const updateRequest = async (requestId, status) => {
                 className={activePage === "dashboard" ? "active" : ""}
                 onClick={() => setActivePage("dashboard")}
               >
-                <span className="nav-icon">â€¢</span> Dashboard
+                <span className="nav-icon">•</span> Dashboard
               </button>
 
               <button
                 className={activePage === "maintenance" ? "active" : ""}
                 onClick={() => setActivePage("maintenance")}
               >
-                <span className="nav-icon">â€¢</span> Maintenance
+                <span className="nav-icon">•</span> Maintenance
               </button>
 
               {(isAdmin || isOwner) && (
@@ -1212,7 +1212,7 @@ const updateRequest = async (requestId, status) => {
                   className={activePage === "properties" ? "active" : ""}
                   onClick={() => { setPropertyPage(1); setActivePage("properties"); }}
                 >
-                  <span className="nav-icon">â€¢</span> Properties
+                  <span className="nav-icon">•</span> Properties
                 </button>
               )}
 
@@ -1220,21 +1220,21 @@ const updateRequest = async (requestId, status) => {
                 className={activePage === "amenities" ? "active" : ""}
                 onClick={() => setActivePage("amenities")}
               >
-                <span className="nav-icon">â€¢</span> Amenities
+                <span className="nav-icon">•</span> Amenities
               </button>
 
               <button
                 className={activePage === "book-amenity" ? "active" : ""}
                 onClick={() => setActivePage("book-amenity")}
               >
-                <span className="nav-icon">â€¢</span> Book Amenity
+                <span className="nav-icon">•</span> Book Amenity
               </button>
 
               <button
                 className={activePage === "my-bookings" ? "active" : ""}
                 onClick={() => setActivePage("my-bookings")}
               >
-                <span className="nav-icon">â€¢</span> My Bookings
+                <span className="nav-icon">•</span> My Bookings
               </button>
 
               {(isAdmin || isOwner) && (
@@ -1270,7 +1270,7 @@ const updateRequest = async (requestId, status) => {
                   setActivePage("profile");
                 }}
               >
-                <span className="nav-icon">â€¢</span> My Profile
+                <span className="nav-icon">•</span> My Profile
               </button>
             </nav>
 
@@ -1381,7 +1381,7 @@ const updateRequest = async (requestId, status) => {
                   title="Delete notification"
                   onClick={() => deleteNotification(notification._id)}
                 >
-                  Ã—
+                  ×
                 </button>
               </div>
             ))
@@ -1400,14 +1400,14 @@ const updateRequest = async (requestId, status) => {
             {error && (
               <div className="alert error">
                 {error}
-                <button onClick={() => setError("")}>Ã—</button>
+                <button onClick={() => setError("")}>×</button>
               </div>
             )}
 
             {message && (
               <div className="alert success">
                 {message}
-                <button onClick={() => setMessage("")}>Ã—</button>
+                <button onClick={() => setMessage("")}>×</button>
               </div>
             )}
 
@@ -1903,7 +1903,7 @@ const updateRequest = async (requestId, status) => {
                           {maintenancePageData.requests.map((request) => (
                             <tr key={request._id}>
                               <td><strong>{request.title}</strong><small>{request.description}</small></td>
-                              <td>{request.property?.title || "â€”"}</td><td>{request.category}</td>
+                              <td>{request.property?.title || "—"}</td><td>{request.category}</td>
                               <td><span className={`priority-badge ${request.priority?.toLowerCase()}`}>{request.priority}</span></td>
                               <td><span className={`status-badge ${request.status?.toLowerCase().replace(/\s+/g,"-")}`}>{request.status}</span></td>
                               <td>{formatDate(request.createdAt)}</td>
@@ -1915,7 +1915,7 @@ const updateRequest = async (requestId, status) => {
                     </div>
                   )}
                   <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"12px",flexWrap:"wrap",marginTop:"18px"}}>
-                    <span>Page {maintenancePage} of {maintenancePageData.pages} Â· {maintenancePageData.total} records</span>
+                    <span>Page {maintenancePage} of {maintenancePageData.pages} · {maintenancePageData.total} records</span>
                     <div style={{display:"flex",gap:"8px"}}>
                       <button className="secondary-btn" disabled={maintenancePage <= 1 || maintenancePageLoading} onClick={() => setMaintenancePage((p) => Math.max(1,p-1))}>Previous</button>
                       <button className="secondary-btn" disabled={maintenancePage >= maintenancePageData.pages || maintenancePageLoading} onClick={() => setMaintenancePage((p) => p+1)}>Next</button>
@@ -1945,13 +1945,13 @@ const updateRequest = async (requestId, status) => {
                       <table>
                         <thead><tr><th>Property</th><th>Address</th><th>City</th><th>Type</th><th>Units</th><th>Owner</th></tr></thead>
                         <tbody>{propertyPageData.properties.map((property) => (
-                          <tr key={property._id}><td><strong>{property.title || "â€”"}</strong></td><td>{property.address || "â€”"}</td><td>{property.city || "â€”"}</td><td>{property.propertyType || "â€”"}</td><td>{property.totalUnits ?? "â€”"}</td><td>{property.owner?.name || "â€”"}</td></tr>
+                          <tr key={property._id}><td><strong>{property.title || "—"}</strong></td><td>{property.address || "—"}</td><td>{property.city || "—"}</td><td>{property.propertyType || "—"}</td><td>{property.totalUnits ?? "—"}</td><td>{property.owner?.name || "—"}</td></tr>
                         ))}</tbody>
                       </table>
                     </div>
                   )}
                   <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"12px",flexWrap:"wrap",marginTop:"18px"}}>
-                    <span>Page {propertyPage} of {propertyPageData.pages} Â· {propertyPageData.total} records</span>
+                    <span>Page {propertyPage} of {propertyPageData.pages} · {propertyPageData.total} records</span>
                     <div style={{display:"flex",gap:"8px"}}>
                       <button className="secondary-btn" disabled={propertyPage <= 1 || propertyPageLoading} onClick={() => setPropertyPage((p) => Math.max(1,p-1))}>Previous</button>
                       <button className="secondary-btn" disabled={propertyPage >= propertyPageData.pages || propertyPageLoading} onClick={() => setPropertyPage((p) => p+1)}>Next</button>
@@ -2443,7 +2443,7 @@ const updateRequest = async (requestId, status) => {
                             const canCancel = booking.status !== "Cancelled" && booking.status !== "CheckedIn" && booking.status !== "Completed" && (isCreator || isAdmin);
                             return (
                               <tr key={booking._id}>
-                                <td>{booking.amenity?.name || "â€”"}</td><td>{booking.property?.title || "â€”"}</td><td>{booking.bookedBy?.name || "â€”"}</td>
+                                <td>{booking.amenity?.name || "—"}</td><td>{booking.property?.title || "—"}</td><td>{booking.bookedBy?.name || "—"}</td>
                                 <td>{formatDate(booking.bookingDate)}</td><td>{booking.startTime} - {booking.endTime}</td><td>{booking.guests}</td>
                                 <td><span className={`status-badge ${booking.status?.toLowerCase().replace(/\s+/g,"-")}`}>{booking.status}</span></td>
                                 <td><div className="booking-actions">
@@ -2459,7 +2459,7 @@ const updateRequest = async (requestId, status) => {
                     </div>
                   )}
                   <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"12px",flexWrap:"wrap",marginTop:"18px"}}>
-                    <span>Page {bookingPage} of {bookingPageData.pages} Â· {bookingPageData.total} records</span>
+                    <span>Page {bookingPage} of {bookingPageData.pages} · {bookingPageData.total} records</span>
                     <div style={{display:"flex",gap:"8px"}}>
                       <button className="secondary-btn" disabled={bookingPage <= 1 || bookingPageLoading} onClick={() => setBookingPage((p) => Math.max(1,p-1))}>Previous</button>
                       <button className="secondary-btn" disabled={bookingPage >= bookingPageData.pages || bookingPageLoading} onClick={() => setBookingPage((p) => p+1)}>Next</button>
@@ -2687,8 +2687,8 @@ const updateRequest = async (requestId, status) => {
                                 {reportsData.recentMaintenance.map((item) => (
                                   <tr key={item._id}>
                                     <td>{item.title}</td>
-                                    <td>{item.property?.title || "â€”"}</td>
-                                    <td>{item.tenant?.name || "â€”"}</td>
+                                    <td>{item.property?.title || "—"}</td>
+                                    <td>{item.tenant?.name || "—"}</td>
                                     <td>{item.category}</td>
                                     <td>{item.priority}</td>
                                     <td>{item.status}</td>
@@ -2727,9 +2727,9 @@ const updateRequest = async (requestId, status) => {
                               <tbody>
                                 {reportsData.recentBookings.map((item) => (
                                   <tr key={item._id}>
-                                    <td>{item.property?.title || "â€”"}</td>
-                                    <td>{item.amenity?.name || "â€”"}</td>
-                                    <td>{item.bookedBy?.name || "â€”"}</td>
+                                    <td>{item.property?.title || "—"}</td>
+                                    <td>{item.amenity?.name || "—"}</td>
+                                    <td>{item.bookedBy?.name || "—"}</td>
                                     <td>{formatDate(item.bookingDate)}</td>
                                     <td>{item.startTime} - {item.endTime}</td>
                                     <td>{item.guests}</td>
@@ -2770,7 +2770,7 @@ const updateRequest = async (requestId, status) => {
                                     <td>{item.city}</td>
                                     <td>{item.propertyType}</td>
                                     <td>{item.totalUnits}</td>
-                                    <td>{item.owner?.name || "â€”"}</td>
+                                    <td>{item.owner?.name || "—"}</td>
                                   </tr>
                                 ))}
                               </tbody>
@@ -2796,4 +2796,5 @@ const updateRequest = async (requestId, status) => {
 }
 
 export default App;
+
 

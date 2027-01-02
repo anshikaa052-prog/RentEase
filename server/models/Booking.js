@@ -65,10 +65,8 @@ const bookingSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-bookingSchema.index({
-  amenity: 1,
-  bookingDate: 1,
-  startTime: 1,
-});
+bookingSchema.index({ amenity: 1, bookingDate: 1, startTime: 1 });
+bookingSchema.index({ bookedBy: 1, bookingDate: -1 });
+bookingSchema.index({ property: 1, bookingDate: -1 });
 
 module.exports = mongoose.model("Booking", bookingSchema);

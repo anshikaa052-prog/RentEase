@@ -93,4 +93,6 @@ const amenitySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+amenitySchema.index({ property: 1, isActive: 1 });
+
 module.exports = mongoose.model("Amenity", amenitySchema);

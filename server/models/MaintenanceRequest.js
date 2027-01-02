@@ -57,6 +57,11 @@ const maintenanceRequestSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+maintenanceRequestSchema.index({ tenant: 1, createdAt: -1 });
+maintenanceRequestSchema.index({ property: 1, createdAt: -1 });
+maintenanceRequestSchema.index({ assignedTo: 1, createdAt: -1 });
+maintenanceRequestSchema.index({ status: 1, priority: 1, createdAt: -1 });
+
 module.exports = mongoose.model(
   "MaintenanceRequest",
   maintenanceRequestSchema

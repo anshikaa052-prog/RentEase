@@ -43,4 +43,6 @@ userSchema.methods.comparePassword = async function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.password);
 };
 
+userSchema.index({ role: 1, status: 1, createdAt: -1 });
+
 module.exports = mongoose.model("User", userSchema);
